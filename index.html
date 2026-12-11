@@ -126,22 +126,21 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.10';
+const VERSION = 'v0.11';
 const CHANGES = [
-  'Cool-down queue: HD prints wait until the print head is at or below 35 °C (adjustable, 0 = off)',
-  'Shows a countdown-style message while cooling, with a "Cancel waiting" button',
-  'Optional: also wait in 1-bit mode (checkbox under Print settings)',
-  'The log records head temperature and battery at the start of every print'
+  'HD calibration redone from the two matching prints: one darkness table now drives both the print and the preview',
+  'Default HD Tone lowered to 1.5 for more contrast (your Tone setting was reset)',
+  'The cool-down queue and pacing from v0.10 are unchanged'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
-const gains = { '1bit': 2.5, hd: 4.0 };
-try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains2') || '{}')); } catch {}
+const gains = { '1bit': 2.5, hd: 1.5 };
+try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains3') || '{}')); } catch {}
 // HD calibration from the boat test: Tone 4.0 with no extra brightness gave the clearest faces.
 // HD_BRIGHT is an optional built-in brightness lift (off); HD_PRINT is how dark each level really
 // prints inside a dense photo (much darker than on the test-sheet wedge, likely from head heat build-up).
 const HD_BRIGHT = 0;
-const HD_PRINT = [0, 0, 0, 0.15, 0.28, 0.43, 0.59, 0.73, 0.83, 0.91, 0.96, 0.97, 0.97, 0.97, 0.97, 0.97];
+const HD_PRINT = [0, 0, 0, 0.10, 0.18, 0.28, 0.40, 0.51, 0.59, 0.68, 0.76, 0.80, 0.84, 0.89, 0.93, 0.96]; // between the wedge and the photo prints
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -329,13 +328,13 @@ const HD_USABLE = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // levels 1�
 function quantizeHd(g, w, h) {
   const out = new Uint8Array(w * h);
   const e = new Float32Array(w * h);
-  for (let i = 0; i < g.length; i++) e[i] = (1 - g[i] / 255) * HD_DARK[15]; // target darkness, scaled to the darkest printable
+  for (let i = 0; i < g.length; i++) e[i] = (1 - g[i] / 255) * HD_PRINT[15]; // target darkness, scaled to the darkest printable
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, t = Math.max(0, Math.min(HD_DARK[15], e[i]));
+    const i = y * w + x, t = Math.max(0, Math.min(HD_PRINT[15], e[i]));
     let best = 0, bd = Infinity;
-    for (const k of HD_USABLE) { const d = Math.abs(HD_DARK[k] - t); if (d < bd) { bd = d; best = k; } }
+    for (const k of HD_USABLE) { const d = Math.abs(HD_PRINT[k] - t); if (d < bd) { bd = d; best = k; } }
     out[i] = best;
-    const err = t - HD_DARK[best];
+    const err = t - HD_PRINT[best];
     if (x + 1 < w) e[i + 1] += err * 7 / 16;
     if (y + 1 < h) {
       if (x > 0) e[i + w - 1] += err * 3 / 16;
@@ -581,7 +580,7 @@ function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
 $('gain').oninput = () => {
   gains[pmode] = +$('gain').value;
-  try { localStorage.setItem('pp-gains2', JSON.stringify(gains)); } catch {}
+  try { localStorage.setItem('pp-gains3', JSON.stringify(gains)); } catch {}
   showGain(); renderSoon();
 };
 function setPmode(m) {
