@@ -105,6 +105,9 @@ progress{width:100%;height:8px;margin-top:10px}
     <select id="chunk"><option>20</option><option>48</option><option>96</option><option>128</option><option>180</option><option selected>182</option><option>192</option></select>
   </label>
   <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
+  <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="24"></label>
+  <label><span>Print speed 1-bit (lines/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
+  <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="14.5"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
   <p class="hint">If printing stops halfway or comes out garbled, lower the chunk size or raise the delay.</p>
 </section>
@@ -119,12 +122,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.6';
+const VERSION = 'v0.7';
 const CHANGES = [
-  'HD photos use only the levels that actually print (0, then 3–15) and match tones to measured shades',
-  'HD "Paper look" preview uses the measured shades, so it should match the print',
-  'Default transfer settings are now 182-byte chunks, 15 ms apart (the combination that worked)',
-  'HD test sheet still sends raw levels 0–15, for calibration'
+  'Buffer-aware pacing: the page estimates how full the printer\'s ~32 KB buffer is and never overfills it',
+  'New settings: buffer limit (24 KB), print speed for 1-bit (30 lines/s) and HD (14.5 lines/s)',
+  'The log now shows pacing details (peak buffer estimate, number of pauses)',
+  'Status messages the printer sends during a print are now shown in the status line'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -151,7 +154,7 @@ $('btnCopy').onclick = async () => {
 };
 
 // ---------- settings persistence ----------
-const SAVED = ['feed', 'chunk', 'delay', 'spread'];
+const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
@@ -206,6 +209,7 @@ function onNotify(e) {
   const cmd = b[2], len = b[4] | (b[5] << 8);
   const w = waiters.get(cmd);
   if (w) w(b.slice(6, 6 + len));
+  else if (cmd === 0xA1) showStatus(parseStatus(b.slice(6, 6 + len))); // unsolicited update during printing
 }
 
 // ---------- connection ----------
@@ -261,6 +265,10 @@ function parseStatus(p) {
 async function readStatus() {
   const p = await request(0xA1, [0x00]);
   const s = parseStatus(p);
+  showStatus(s);
+  return s;
+}
+function showStatus(s) {
   if (s.errFlag === undefined) {
     $('statusOut').innerHTML = `Status reply (unparsed): <b>${s.raw}</b>`;
   } else {
@@ -588,7 +596,7 @@ function setView(v) {
 }
 $('viewPaper').onclick = () => setView('paper');
 $('viewDots').onclick = () => setView('dots');
-for (const id of ['feed', 'chunk', 'delay']) $(id).onchange = saveSettings;
+for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd']) $(id).onchange = saveSettings;
 
 // ---------- print ----------
 function setBusy(b) { busy = b; setConn(!!(dev && dev.gatt.connected)); $('prog').classList.toggle('hide', !b); }
@@ -621,14 +629,29 @@ async function doPrint() {
     let doneAt = 0;
     const done = waitFor(0xAA, 180000 + H * 100).then(p => { doneAt = performance.now(); return p; });
     done.catch(() => {});
-    let sent = 0;
+    // Buffer-aware pacing: the printer holds about 32 KB and prints at a fixed speed
+    // (measured: ~15.6 lines/s in HD, 30+ lines/s in 1-bit). Estimate how much is still waiting
+    // in its buffer and never let that exceed BUF_LIMIT, so nothing gets dropped.
+    const BUF_LIMIT = +$('bufLimit').value * 1024;
+    const rate = (hd ? +$('rateHd').value : +$('rate1').value) * BPL; // bytes the printer consumes per second (conservative)
+    let sent = 0, waits = 0, maxBuffered = 0;
     for (let i = 0; i < buf.length; i += cs) {
+      if (doneAt) break;
+      for (;;) {
+        const printed = ((performance.now() - t0) / 1000) * rate;
+        const buffered = sent - printed;
+        if (buffered + cs <= BUF_LIMIT) { maxBuffered = Math.max(maxBuffered, buffered + cs); break; }
+        waits++;
+        await sleep(Math.max(10, Math.min(200, ((buffered + cs - BUF_LIMIT) / rate) * 1000)));
+        if (doneAt) break;
+      }
       if (doneAt) break;
       await writeTo(dataCh, buf.slice(i, i + cs));
       sent = Math.min(buf.length, i + cs);
       if (dl) await sleep(dl);
       $('prog').value = sent / buf.length;
     }
+    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, assumed print speed ${(rate / BPL).toFixed(1)} lines/s, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×`);
     const secs = (performance.now() - t0) / 1000;
     log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
     if (doneAt) {
