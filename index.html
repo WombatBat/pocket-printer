@@ -140,16 +140,17 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.14';
+const VERSION = 'v0.15';
 const CHANGES = [
-  'HD darkness table rebuilt from your photographed test-sheet wedge (measured, not estimated)',
-  'Levels 5 and 6 print almost the same grey, and 12–15 are equally black – photos now account for that, so similar tones (elbow vs sky) get pushed further apart',
-  'HD preview uses the same measured values, so it should no longer overstate contrast'
+  'Local contrast is now remembered per mode: 1.0 for HD, 0.6 for 1-bit by default',
+  'HD defaults are now: Green filter, Local contrast 1.0, Tone 1.5 – tuned on the boat photo'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
 const gains = { '1bit': 2.5, hd: 1.5 };
 const filters = { '1bit': 'orange', hd: 'green' };
+const details = { '1bit': 0.6, hd: 1.0 };
+try { Object.assign(details, JSON.parse(localStorage.getItem('pp-details') || '{}')); } catch {}
 try { Object.assign(filters, JSON.parse(localStorage.getItem('pp-filters') || '{}')); } catch {}
 try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains3') || '{}')); } catch {}
 // HD calibration from the boat test: Tone 4.0 with no extra brightness gave the clearest faces.
@@ -624,6 +625,10 @@ $('file').onchange = async e => {
 $('rotL').onclick = () => { rot = (rot + 3) % 4; render(); };
 $('rotR').onclick = () => { rot = (rot + 1) % 4; render(); };
 for (const id of ['bright', 'contrast', 'detail']) $(id).oninput = () => { $(id + 'V').textContent = $(id).value; renderSoon(); };
+$('detail').addEventListener('input', () => {
+  details[pmode] = +$('detail').value;
+  try { localStorage.setItem('pp-details', JSON.stringify(details)); } catch {}
+});
 $('bwfilter').onchange = () => {
   filters[pmode] = $('bwfilter').value;
   try { localStorage.setItem('pp-filters', JSON.stringify(filters)); } catch {}
@@ -641,6 +646,7 @@ function setPmode(m) {
   $('pmode').value = m;
   $('gain').value = gains[m];
   $('bwfilter').value = filters[m];
+  $('detail').value = details[m]; $('detailV').textContent = details[m];
   $('gainLabel').textContent = m === 'hd' ? 'Tone (lighten)' : 'Dot-gain fix';
   $('methodRow').classList.toggle('hide', m === 'hd');
   try { localStorage.setItem('pp-pmode', m); } catch {}
