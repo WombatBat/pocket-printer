@@ -102,7 +102,7 @@ progress{width:100%;height:8px;margin-top:10px}
   <h2>Print settings</h2>
   <label><span>Feed after (lines)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
   <label><span>Chunk size (bytes)</span>
-    <select id="chunk"><option>20</option><option selected>48</option><option>96</option><option>128</option><option>180</option><option>182</option><option>192</option></select>
+    <select id="chunk"><option>20</option><option>48</option><option>96</option><option>128</option><option>180</option><option selected>182</option><option>192</option></select>
   </label>
   <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
@@ -119,12 +119,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.5';
+const VERSION = 'v0.6';
 const CHANGES = [
-  'Detects when the printer ends a job early and stops sending',
-  'Logs transfer speed (bytes/s and lines/s) after every print',
-  'Chunk sizes 182 and 192 added, for faster HD transfers',
-  'Status now shows battery % and print-head temperature correctly'
+  'HD photos use only the levels that actually print (0, then 3–15) and match tones to measured shades',
+  'HD "Paper look" preview uses the measured shades, so it should match the print',
+  'Default transfer settings are now 182-byte chunks, 15 ms apart (the combination that worked)',
+  'HD test sheet still sends raw levels 0–15, for calibration'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -303,6 +303,32 @@ function dither(g, w, h, method) {
 }
 // HD: quantize lightness (0–255) to 16 levels, optionally spreading the error (Floyd–Steinberg).
 // Returns ink amounts 0 (white) … 15 (black), the value the printer expects per pixel.
+// Measured look of each HD ink level on paper (0 = paper white, 1 = full black), estimated from
+// the HD test sheet: 0–2 print nothing, 3 is a faint trace, real grey starts around 5–6.
+const HD_DARK = [0, 0, 0, 0.04, 0.08, 0.13, 0.20, 0.28, 0.36, 0.45, 0.55, 0.63, 0.72, 0.80, 0.88, 0.95];
+const HD_USABLE = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // levels 1–2 are skipped
+// Photos in HD: pick, per pixel, the usable level whose printed darkness is closest to the target,
+// and spread the leftover darkness to neighbours (Floyd–Steinberg), so tones land on real shades.
+function quantizeHd(g, w, h) {
+  const out = new Uint8Array(w * h);
+  const e = new Float32Array(w * h);
+  for (let i = 0; i < g.length; i++) e[i] = (1 - g[i] / 255) * HD_DARK[15]; // target darkness, scaled to the darkest printable
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, t = Math.max(0, Math.min(HD_DARK[15], e[i]));
+    let best = 0, bd = Infinity;
+    for (const k of HD_USABLE) { const d = Math.abs(HD_DARK[k] - t); if (d < bd) { bd = d; best = k; } }
+    out[i] = best;
+    const err = t - HD_DARK[best];
+    if (x + 1 < w) e[i + 1] += err * 7 / 16;
+    if (y + 1 < h) {
+      if (x > 0) e[i + w - 1] += err * 3 / 16;
+      e[i + w] += err * 5 / 16;
+      if (x + 1 < w) e[i + w + 1] += err / 16;
+    }
+  }
+  return out;
+}
+// Raw 16-level quantizer, used only by the HD test sheet (shows every level as sent).
 function quantize16(g, w, h, diffuse = true) {
   const out = new Uint8Array(w * h), e = Float32Array.from(g);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -445,7 +471,7 @@ function buildPhoto() {
     lut[v] = 255 * Math.pow(adj / 255, 1 / n);
   }
   for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
-  if (pmode === 'hd') return { ink: quantize16(g, W, h, true), h, hd: true };
+  if (pmode === 'hd') return { ink: quantizeHd(g, W, h), h, hd: true };
   return { ink: dither(g, W, h, $('method').value), h, hd: false };
 }
 
@@ -469,7 +495,7 @@ function render() {
     cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
     const id = ctx.createImageData(W, current.h);
     for (let i = 0; i < current.ink.length; i++) {
-      const t = current.ink[i] / 15;
+      const t = view === 'paper' ? HD_DARK[current.ink[i]] : current.ink[i] / 15;
       for (let ch = 0; ch < 3; ch++) id.data[i * 4 + ch] = paper[ch] + (inkC[ch] - paper[ch]) * t;
       id.data[i * 4 + 3] = 255;
     }
