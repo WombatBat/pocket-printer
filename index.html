@@ -37,7 +37,13 @@ progress{width:100%;height:8px;margin-top:10px}
 </head>
 <body>
 <h1>Pocket Printer</h1>
-<p class="sub">MXW01 test bench · open in Bluefy on iPhone/iPad, or Chrome/Edge on desktop</p>
+<p class="sub">MXW01 test bench · <b id="ver"></b> · open in Bluefy on iPhone/iPad, or Chrome/Edge on desktop</p>
+<section id="news" class="hide" style="background:#fff4d6;border-color:#f0d78c">
+  <div class="row" style="justify-content:space-between;align-items:flex-start">
+    <div><b id="newsTitle"></b><ul id="newsList" style="margin:6px 0 0;padding-left:18px;font-size:14px"></ul></div>
+    <button id="newsClose" class="sec" style="padding:4px 10px;font-size:13px">OK</button>
+  </div>
+</section>
 
 <section>
   <h2>Printer</h2>
@@ -107,6 +113,13 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
+const VERSION = 'v0.3';
+const CHANGES = [
+  'Photos auto-rotate to fill the strip, plus ↺ ↻ buttons',
+  'Dot-gain fix slider (lightens the image before dithering)',
+  '"Paper look" preview with adjustable simulated dot size',
+  'Intensity setting removed (the printer ignores it)'
+];
 const W = 384, BPL = W / 8;
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
@@ -496,6 +509,21 @@ async function doPrint() {
 $('btnPrint').onclick = doPrint;
 
 // ---------- init ----------
+// ---------- version / what's new ----------
+$('ver').textContent = VERSION;
+let seen = null;
+try { seen = localStorage.getItem('pp-seen-version'); } catch {}
+if (seen !== VERSION) {
+  $('newsTitle').textContent = `Updated to ${VERSION} – what's new:`;
+  $('newsList').innerHTML = CHANGES.map(c => `<li>${c}</li>`).join('');
+  $('news').classList.remove('hide');
+}
+$('newsClose').onclick = () => {
+  $('news').classList.add('hide');
+  try { localStorage.setItem('pp-seen-version', VERSION); } catch {}
+};
+log(`Pocket Printer ${VERSION} loaded`);
+
 showGain();
 showSpread();
 view = 'paper';
