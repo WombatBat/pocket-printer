@@ -122,22 +122,21 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.8';
+const VERSION = 'v0.9';
 const CHANGES = [
-  'HD photos are calibrated: your best boat print (Tone 4.0 + Brightness +40) is now the default',
-  'Brightness 0 in HD already includes the +40 lift; the HD Tone slider starts at 4.0 and goes up to 6.0',
-  'HD "Paper look" preview for photos uses how dark each level really prints in a photo',
-  'Your earlier HD Tone setting was reset to the new default'
+  'HD default is now Tone 4.0 with no extra brightness (clearer faces than +40)',
+  'Brightness slider in HD works normally again – raise it yourself for bright skies or sails',
+  'HD "Paper look" preview recalibrated to match the Tone 4.0 print'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
 const gains = { '1bit': 2.5, hd: 4.0 };
 try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains2') || '{}')); } catch {}
-// HD calibration from the boat test: a photo looked right at Tone 4.0 with +40 brightness.
-// HD_BRIGHT is that built-in brightness lift; HD_PRINT is how dark each level really prints
-// inside a dense photo (much darker than on the test-sheet wedge, likely from head heat build-up).
-const HD_BRIGHT = 40;
-const HD_PRINT = [0, 0, 0, 0.31, 0.44, 0.58, 0.75, 0.89, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97];
+// HD calibration from the boat test: Tone 4.0 with no extra brightness gave the clearest faces.
+// HD_BRIGHT is an optional built-in brightness lift (off); HD_PRINT is how dark each level really
+// prints inside a dense photo (much darker than on the test-sheet wedge, likely from head heat build-up).
+const HD_BRIGHT = 0;
+const HD_PRINT = [0, 0, 0, 0.15, 0.28, 0.43, 0.59, 0.73, 0.83, 0.91, 0.96, 0.97, 0.97, 0.97, 0.97, 0.97];
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
