@@ -127,6 +127,11 @@ progress{width:100%;height:8px;margin-top:10px}
 <p id="coolMsg" class="hint" style="text-align:center;font-size:14px"></p>
 <button id="btnCancel" class="sec hide" style="width:100%">Cancel waiting</button>
 <progress id="prog" value="0" max="1" class="hide"></progress>
+<div id="printingOverlay" class="hide" style="position:fixed;inset:0;background:rgba(29,27,24,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10;padding:24px;text-align:center">
+  <div style="font-size:20px;font-weight:600">Printing…</div>
+  <div style="font-size:15px;max-width:320px">Keep this screen open until the print is finished. Switching apps or locking the phone pauses sending, and the print gets cut off.</div>
+  <progress id="prog2" value="0" max="1" style="width:240px"></progress>
+</div>
 
 <section style="margin-top:12px">
   <div class="row" style="justify-content:space-between"><h2 style="margin:0">Log</h2><button id="btnCopy" class="sec" style="padding:4px 10px;font-size:13px">Copy</button></div>
@@ -135,15 +140,18 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.12';
+const VERSION = 'v0.13';
 const CHANGES = [
-  'Colour filter for the black-and-white conversion (default Orange: darker sky, lighter skin) – fixes arms/faces blending into the sky',
-  'Local contrast slider (default 0.6) makes edges between similar greys stand out',
-  'Both apply to photos in 1-bit and HD; set Neutral and 0 to get the old look'
+  'While printing, a full-screen "Printing…" overlay reminds you to keep the screen open',
+  'The screen is kept awake during printing (where the browser supports it)',
+  'The log warns if the page goes to the background mid-print (that caused the cut-off)',
+  'Colour filter is remembered per mode: Green for HD, Orange for 1-bit by default'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
 const gains = { '1bit': 2.5, hd: 1.5 };
+const filters = { '1bit': 'orange', hd: 'green' };
+try { Object.assign(filters, JSON.parse(localStorage.getItem('pp-filters') || '{}')); } catch {}
 try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains3') || '{}')); } catch {}
 // HD calibration from the boat test: Tone 4.0 with no extra brightness gave the clearest faces.
 // HD_BRIGHT is an optional built-in brightness lift (off); HD_PRINT is how dark each level really
@@ -617,7 +625,11 @@ $('file').onchange = async e => {
 $('rotL').onclick = () => { rot = (rot + 3) % 4; render(); };
 $('rotR').onclick = () => { rot = (rot + 1) % 4; render(); };
 for (const id of ['bright', 'contrast', 'detail']) $(id).oninput = () => { $(id + 'V').textContent = $(id).value; renderSoon(); };
-$('bwfilter').onchange = render;
+$('bwfilter').onchange = () => {
+  filters[pmode] = $('bwfilter').value;
+  try { localStorage.setItem('pp-filters', JSON.stringify(filters)); } catch {}
+  render();
+};
 function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (off)' : ''); }
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
 $('gain').oninput = () => {
@@ -629,6 +641,7 @@ function setPmode(m) {
   pmode = m;
   $('pmode').value = m;
   $('gain').value = gains[m];
+  $('bwfilter').value = filters[m];
   $('gainLabel').textContent = m === 'hd' ? 'Tone (lighten)' : 'Dot-gain fix';
   $('methodRow').classList.toggle('hide', m === 'hd');
   try { localStorage.setItem('pp-pmode', m); } catch {}
@@ -652,9 +665,16 @@ for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd', 'cool
 let cancelWait = false;
 $('btnCancel').onclick = () => { cancelWait = true; };
 function setBusy(b) { busy = b; setConn(!!(dev && dev.gatt.connected)); $('prog').classList.toggle('hide', !b); }
+let wakeLock = null, printPct = 0;
+document.addEventListener('visibilitychange', () => {
+  if (busy && document.hidden) log(`⚠ Page went to the background at ${Math.round(printPct * 100)}% – sending pauses, the print will likely be cut off.`);
+});
 async function doPrint() {
   if (!current) { log('Nothing to print yet.'); return; }
   setBusy(true);
+  printPct = 0;
+  $('printingOverlay').classList.remove('hide');
+  try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { wakeLock = null; }
   try {
     const hd = current.hd;
     const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
@@ -720,7 +740,7 @@ async function doPrint() {
       await writeTo(dataCh, buf.slice(i, i + cs));
       sent = Math.min(buf.length, i + cs);
       if (dl) await sleep(dl);
-      $('prog').value = sent / buf.length;
+      $('prog').value = $('prog2').value = printPct = sent / buf.length;
     }
     log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, assumed print speed ${(rate / BPL).toFixed(1)} lines/s, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×`);
     const secs = (performance.now() - t0) / 1000;
@@ -736,6 +756,9 @@ async function doPrint() {
     log('Print failed:', err.message);
   } finally {
     setBusy(false);
+    $('printingOverlay').classList.add('hide');
+    try { if (wakeLock) await wakeLock.release(); } catch {}
+    wakeLock = null;
   }
 }
 $('btnPrint').onclick = doPrint;
