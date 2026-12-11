@@ -102,7 +102,7 @@ progress{width:100%;height:8px;margin-top:10px}
   <h2>Print settings</h2>
   <label><span>Feed after (lines)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
   <label><span>Chunk size (bytes)</span>
-    <select id="chunk"><option>20</option><option selected>48</option><option>96</option><option>128</option><option>180</option></select>
+    <select id="chunk"><option>20</option><option selected>48</option><option>96</option><option>128</option><option>180</option><option>182</option><option>192</option></select>
   </label>
   <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
@@ -119,11 +119,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.4';
+const VERSION = 'v0.5';
 const CHANGES = [
-  'New "Print mode" option: HD grayscale (4-bit, 16 shades per dot) – experimental',
-  'HD has its own test sheet (16-step wedge + gradients) and its own tone slider',
-  'Dithering choice is hidden in HD mode (HD always spreads error across 16 levels)'
+  'Detects when the printer ends a job early and stops sending',
+  'Logs transfer speed (bytes/s and lines/s) after every print',
+  'Chunk sizes 182 and 192 added, for faster HD transfers',
+  'Status now shows battery % and print-head temperature correctly'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -253,7 +254,8 @@ $('btnScanAll').onclick = () => connect(true);
 const ERR = { 1: 'no paper', 9: 'no paper', 4: 'overheated', 8: 'low battery' };
 function parseStatus(p) {
   const s = { raw: hex(p) };
-  if (p.length > 13) { s.state = p[6]; s.battery = p[9]; s.temp = p[10]; s.errFlag = p[12]; s.err = p[13]; }
+  // Offsets from the protocol notes count from the packet start; the payload starts 6 bytes in.
+  if (p.length >= 8) { s.state = p[0]; s.battery = p[3]; s.temp = p[4]; s.errFlag = p[6]; s.err = p[7]; }
   return s;
 }
 async function readStatus() {
@@ -263,7 +265,7 @@ async function readStatus() {
     $('statusOut').innerHTML = `Status reply (unparsed): <b>${s.raw}</b>`;
   } else {
     const err = s.errFlag ? `<b style="color:var(--bad)">error ${s.err} (${ERR[s.err] || 'unknown'})</b>` : '<b style="color:var(--ok)">OK</b>';
-    $('statusOut').innerHTML = `State <b>${s.state}</b> · battery <b>${s.battery}</b> · temp <b>${s.temp}</b> · ${err}`;
+    $('statusOut').innerHTML = `${s.state ? 'Printing' : 'Idle'} · battery <b>${s.battery}%</b> · head <b>${s.temp} °C</b> · ${err}`;
   }
   return s;
 }
@@ -589,16 +591,27 @@ async function doPrint() {
     const cs = +$('chunk').value, dl = +$('delay').value || 0;
     log(`Sending ${H} lines, ${hd ? 'HD 4-bit' : '1-bit'} (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
     const t0 = performance.now();
+    // Listen for "print complete" from the start: the printer may end the job before all data arrived.
+    let doneAt = 0;
+    const done = waitFor(0xAA, 180000 + H * 100).then(p => { doneAt = performance.now(); return p; });
+    done.catch(() => {});
+    let sent = 0;
     for (let i = 0; i < buf.length; i += cs) {
+      if (doneAt) break;
       await writeTo(dataCh, buf.slice(i, i + cs));
+      sent = Math.min(buf.length, i + cs);
       if (dl) await sleep(dl);
-      $('prog').value = i / buf.length;
+      $('prog').value = sent / buf.length;
     }
-    $('prog').value = 1;
-    const done = waitFor(0xAA, 15000 + H * 40);
-    await send(0xAD, [0x00]);
-    try { await done; log(`Print complete ✓ (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
-    catch { log('No "print complete" message received – check whether it printed.'); }
+    const secs = (performance.now() - t0) / 1000;
+    log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
+    if (doneAt) {
+      log(`⚠ Printer ended the job early, after about ${Math.floor(sent / BPL)} of ${H} lines had been sent. Data is arriving too slowly – try a bigger chunk size or a shorter delay.`);
+    } else {
+      await send(0xAD, [0x00]);
+      try { await done; log(`Print complete ✓ (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
+      catch { log('No "print complete" message received – check whether it printed.'); }
+    }
   } catch (err) {
     log('Print failed:', err.message);
   } finally {
