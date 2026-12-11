@@ -82,7 +82,7 @@ progress{width:100%;height:8px;margin-top:10px}
     </label>
     <label><span>Brightness</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
     <label><span>Contrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
-    <label><span id="gainLabel">Dot-gain fix</span><input id="gain" type="range" min="1" max="4" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
+    <label><span id="gainLabel">Dot-gain fix</span><input id="gain" type="range" min="1" max="6" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
     <div class="row" style="margin:6px 0 10px">
       <button id="rotL" class="sec" style="padding:6px 14px">↺</button>
       <button id="rotR" class="sec" style="padding:6px 14px">↻</button>
@@ -122,17 +122,22 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.7';
+const VERSION = 'v0.8';
 const CHANGES = [
-  'Buffer-aware pacing: the page estimates how full the printer\'s ~32 KB buffer is and never overfills it',
-  'New settings: buffer limit (24 KB), print speed for 1-bit (30 lines/s) and HD (14.5 lines/s)',
-  'The log now shows pacing details (peak buffer estimate, number of pauses)',
-  'Status messages the printer sends during a print are now shown in the status line'
+  'HD photos are calibrated: your best boat print (Tone 4.0 + Brightness +40) is now the default',
+  'Brightness 0 in HD already includes the +40 lift; the HD Tone slider starts at 4.0 and goes up to 6.0',
+  'HD "Paper look" preview for photos uses how dark each level really prints in a photo',
+  'Your earlier HD Tone setting was reset to the new default'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
-const gains = { '1bit': 2.5, hd: 1.0 };
-try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains') || '{}')); } catch {}
+const gains = { '1bit': 2.5, hd: 4.0 };
+try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains2') || '{}')); } catch {}
+// HD calibration from the boat test: a photo looked right at Tone 4.0 with +40 brightness.
+// HD_BRIGHT is that built-in brightness lift; HD_PRINT is how dark each level really prints
+// inside a dense photo (much darker than on the test-sheet wedge, likely from head heat build-up).
+const HD_BRIGHT = 40;
+const HD_PRINT = [0, 0, 0, 0.31, 0.44, 0.58, 0.75, 0.89, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97];
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -469,7 +474,7 @@ function buildPhoto() {
   x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
   x.restore();
   const g = grayOf(x, W, h);
-  const b = +$('bright').value, ct = +$('contrast').value, n = +$('gain').value;
+  const b = +$('bright').value + (pmode === 'hd' ? HD_BRIGHT : 0), ct = +$('contrast').value, n = +$('gain').value;
   const f = (259 * (ct + 255)) / (255 * (259 - ct));
   // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
   // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
@@ -503,7 +508,7 @@ function render() {
     cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
     const id = ctx.createImageData(W, current.h);
     for (let i = 0; i < current.ink.length; i++) {
-      const t = view === 'paper' ? HD_DARK[current.ink[i]] : current.ink[i] / 15;
+      const t = view === 'paper' ? (mode === 'photo' ? HD_PRINT : HD_DARK)[current.ink[i]] : current.ink[i] / 15;
       for (let ch = 0; ch < 3; ch++) id.data[i * 4 + ch] = paper[ch] + (inkC[ch] - paper[ch]) * t;
       id.data[i * 4 + 3] = 255;
     }
@@ -572,7 +577,7 @@ function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
 $('gain').oninput = () => {
   gains[pmode] = +$('gain').value;
-  try { localStorage.setItem('pp-gains', JSON.stringify(gains)); } catch {}
+  try { localStorage.setItem('pp-gains2', JSON.stringify(gains)); } catch {}
   showGain(); renderSoon();
 };
 function setPmode(m) {
