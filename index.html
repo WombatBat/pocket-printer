@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pocket Printer – MXW01 test</title>
+<style>
+:root{--bg:#faf8f4;--fg:#1d1b18;--mut:#7a746b;--line:#e4dfd6;--acc:#d2553a;--ok:#2f8a4e;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0 auto;font:15px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);padding:16px 16px 48px;max-width:560px}
+h1{font-size:21px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 14px;font-size:13px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:0 0 8px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--fg);color:#fff;cursor:pointer}
+button.sec{background:#eee9e1;color:var(--fg)}
+button.big{background:var(--acc);width:100%;font-size:17px;padding:14px;font-weight:600}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:8px 0}
+label span:first-child{white-space:nowrap}
+input[type=range]{flex:1;min-width:0}
+select,input[type=number]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
+.val{font-variant-numeric:tabular-nums;min-width:68px;text-align:right;color:var(--mut);font-size:13px}
+#preview{width:100%;image-rendering:pixelated;image-rendering:crisp-edges;border:1px solid var(--line);background:#fff;display:block}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#eee9e1;color:var(--mut)}
+.pill.on{background:#dff1e5;color:var(--ok)}
+.kv{font-size:13px;color:var(--mut);margin-top:8px;min-height:18px}
+.kv b{color:var(--fg);font-weight:600}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.hide{display:none!important}
+#log{font:12px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;background:#1d1b18;color:#e8e2d6;border-radius:8px;padding:8px;margin:0}
+progress{width:100%;height:8px;margin-top:10px}
+.hint{font-size:12px;color:var(--mut);margin:6px 0 0}
+</style>
+</head>
+<body>
+<h1>Pocket Printer</h1>
+<p class="sub">MXW01 test bench · open in Bluefy on iPhone/iPad, or Chrome/Edge on desktop</p>
+
+<section>
+  <h2>Printer</h2>
+  <div class="row">
+    <button id="btnConnect">Connect</button>
+    <button id="btnStatus" class="sec" disabled>Status</button>
+    <button id="btnBattery" class="sec" disabled>Battery</button>
+    <span id="conn" class="pill">not connected</span>
+  </div>
+  <div id="statusOut" class="kv"></div>
+</section>
+
+<section>
+  <h2>What to print</h2>
+  <div class="tabs">
+    <button id="tabTest">Test sheet</button>
+    <button id="tabPhoto" class="sec">Photo</button>
+  </div>
+  <div id="photoCtl" class="hide">
+    <input id="file" type="file" accept="image/*">
+    <label><span>Dithering</span>
+      <select id="method">
+        <option value="floyd">Floyd–Steinberg</option>
+        <option value="atkinson">Atkinson</option>
+        <option value="bayer">Bayer 4×4</option>
+        <option value="halftone">Halftone</option>
+        <option value="threshold">Threshold</option>
+      </select>
+    </label>
+    <label><span>Brightness</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
+    <label><span>Contrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
+  </div>
+  <canvas id="preview" width="384" height="80"></canvas>
+  <p id="dims" class="hint"></p>
+</section>
+
+<section>
+  <h2>Print settings</h2>
+  <label><span>Intensity</span><input id="intensity" type="range" min="0" max="255" value="93"><span id="intensityV" class="val"></span></label>
+  <label><span>Feed after (lines)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
+  <label><span>Chunk size (bytes)</span>
+    <select id="chunk"><option>20</option><option selected>48</option><option>96</option><option>128</option><option>180</option></select>
+  </label>
+  <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
+  <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
+  <p class="hint">If printing stops halfway or comes out garbled, lower the chunk size or raise the delay.</p>
+</section>
+
+<button id="btnPrint" class="big" disabled>Print</button>
+<progress id="prog" value="0" max="1" class="hide"></progress>
+
+<section style="margin-top:12px">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Log</h2><button id="btnCopy" class="sec" style="padding:4px 10px;font-size:13px">Copy</button></div>
+  <pre id="log" style="margin-top:8px"></pre>
+</section>
+
+<script>
+'use strict';
+const W = 384, BPL = W / 8;
+const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
+
+let dev = null, ctrl = null, dataCh = null, notifCh = null, busy = false;
+let mode = 'test', photo = null, current = null;
+const waiters = new Map();
+
+// ---------- log ----------
+function log(...a) {
+  const el = $('log');
+  el.textContent += `[${new Date().toLocaleTimeString()}] ${a.join(' ')}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+$('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('log').textContent); log('Log copied.'); }
+  catch { log('Copy failed – select the text manually.'); }
+};
+
+// ---------- settings persistence ----------
+const SAVED = ['intensity', 'feed', 'chunk', 'delay'];
+try {
+  const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
+  for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
+} catch {}
+function saveSettings() {
+  try { localStorage.setItem('pp-settings', JSON.stringify(Object.fromEntries(SAVED.map(k => [k, $(k).value])))); } catch {}
+}
+
+// ---------- protocol ----------
+function crc8(bytes) {
+  let c = 0;
+  for (const b of bytes) {
+    c ^= b;
+    for (let i = 0; i < 8; i++) c = (c & 0x80) ? ((c << 1) ^ 0x07) & 0xff : (c << 1) & 0xff;
+  }
+  return c;
+}
+function packet(cmd, payload) {
+  const p = Uint8Array.from(payload);
+  const out = new Uint8Array(8 + p.length);
+  out.set([0x22, 0x21, cmd, 0x00, p.length & 0xff, (p.length >> 8) & 0xff]);
+  out.set(p, 6);
+  out[6 + p.length] = crc8(p);
+  out[7 + p.length] = 0xff;
+  return out;
+}
+async function writeTo(ch, bytes) {
+  if (ch.writeValueWithoutResponse) await ch.writeValueWithoutResponse(bytes);
+  else await ch.writeValue(bytes);
+}
+async function send(cmd, payload) {
+  const p = packet(cmd, payload);
+  log('→', hex(p));
+  await writeTo(ctrl, p);
+}
+function waitFor(cmd, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { waiters.delete(cmd); rej(new Error(`no reply to 0x${cmd.toString(16).toUpperCase()} within ${ms} ms`)); }, ms);
+    waiters.set(cmd, p => { clearTimeout(t); waiters.delete(cmd); res(p); });
+  });
+}
+async function request(cmd, payload, ms = 3000) {
+  const w = waitFor(cmd, ms);
+  await send(cmd, payload);
+  return w;
+}
+function onNotify(e) {
+  const dv = e.target.value;
+  const b = new Uint8Array(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength));
+  log('←', hex(b));
+  if (b.length < 6 || b[0] !== 0x22 || b[1] !== 0x21) return;
+  const cmd = b[2], len = b[4] | (b[5] << 8);
+  const w = waiters.get(cmd);
+  if (w) w(b.slice(6, 6 + len));
+}
+
+// ---------- connection ----------
+function setConn(on) {
+  $('conn').textContent = on ? (dev && dev.name || 'connected') : 'not connected';
+  $('conn').classList.toggle('on', on);
+  $('btnConnect').textContent = on ? 'Disconnect' : 'Connect';
+  for (const id of ['btnStatus', 'btnBattery', 'btnPrint']) $(id).disabled = !on || busy;
+}
+async function connect() {
+  if (!navigator.bluetooth) {
+    log('Web Bluetooth is not available in this browser. On iPhone/iPad open this page in Bluefy; on a computer use Chrome or Edge.');
+    return;
+  }
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'MXW' }, { services: [U('ae30')] }],
+      optionalServices: [U('ae30'), U('af30')]
+    });
+    dev.addEventListener('gattserverdisconnected', () => { log('Disconnected.'); ctrl = dataCh = notifCh = null; setConn(false); });
+    log('Selected', dev.name || '(unnamed)');
+    const gatt = await dev.gatt.connect();
+    let svc, pre = 'ae';
+    try { svc = await gatt.getPrimaryService(U('ae30')); }
+    catch { svc = await gatt.getPrimaryService(U('af30')); pre = 'af'; log('Using alternate service AF30'); }
+    const ch = async n => { try { return await svc.getCharacteristic(U(pre + n)); } catch { return await svc.getCharacteristic(U('ae' + n)); } };
+    ctrl = await ch('01'); notifCh = await ch('02'); dataCh = await ch('03');
+    notifCh.addEventListener('characteristicvaluechanged', onNotify);
+    await notifCh.startNotifications();
+    setConn(true);
+    log('Connected ✓');
+    await readStatus().catch(e => log('Status:', e.message));
+  } catch (err) {
+    log('Connect failed:', err.message);
+    setConn(false);
+  }
+}
+$('btnConnect').onclick = () => {
+  if (dev && dev.gatt.connected) dev.gatt.disconnect();
+  else connect();
+};
+
+// ---------- status ----------
+const ERR = { 1: 'no paper', 9: 'no paper', 4: 'overheated', 8: 'low battery' };
+function parseStatus(p) {
+  const s = { raw: hex(p) };
+  if (p.length > 13) { s.state = p[6]; s.battery = p[9]; s.temp = p[10]; s.errFlag = p[12]; s.err = p[13]; }
+  return s;
+}
+async function readStatus() {
+  const p = await request(0xA1, [0x00]);
+  const s = parseStatus(p);
+  if (s.errFlag === undefined) {
+    $('statusOut').innerHTML = `Status reply (unparsed): <b>${s.raw}</b>`;
+  } else {
+    const err = s.errFlag ? `<b style="color:var(--bad)">error ${s.err} (${ERR[s.err] || 'unknown'})</b>` : '<b style="color:var(--ok)">OK</b>';
+    $('statusOut').innerHTML = `State <b>${s.state}</b> · battery <b>${s.battery}</b> · temp <b>${s.temp}</b> · ${err}`;
+  }
+  return s;
+}
+$('btnStatus').onclick = () => readStatus().catch(e => log('Status:', e.message));
+$('btnBattery').onclick = async () => {
+  try { const p = await request(0xAB, [0x00]); log('Battery reply payload:', hex(p), p.length ? `(first byte ${p[0]})` : ''); }
+  catch (e) { log('Battery:', e.message); }
+};
+
+// ---------- image processing ----------
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const HALF4 = [12, 5, 6, 13, 4, 0, 1, 7, 11, 3, 2, 8, 15, 10, 9, 14];
+function dither(g, w, h, method) {
+  const out = new Uint8Array(w * h); // 1 = black dot
+  if (method === 'threshold') { for (let i = 0; i < g.length; i++) out[i] = g[i] < 128 ? 1 : 0; return out; }
+  if (method === 'bayer' || method === 'halftone') {
+    const m = method === 'bayer' ? BAYER4 : HALF4;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = g[y * w + x] < (m[(y & 3) * 4 + (x & 3)] + 0.5) * 16 ? 1 : 0;
+    return out;
+  }
+  const e = Float32Array.from(g);
+  const add = (x, y, v) => { if (x >= 0 && x < w && y < h) e[y * w + x] += v; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = e[i], n = o < 128 ? 0 : 255;
+    out[i] = n === 0 ? 1 : 0;
+    const err = o - n;
+    if (method === 'floyd') {
+      add(x + 1, y, err * 7 / 16); add(x - 1, y + 1, err * 3 / 16); add(x, y + 1, err * 5 / 16); add(x + 1, y + 1, err / 16);
+    } else { // atkinson
+      const a = err / 8;
+      add(x + 1, y, a); add(x + 2, y, a); add(x - 1, y + 1, a); add(x, y + 1, a); add(x + 1, y + 1, a); add(x, y + 2, a);
+    }
+  }
+  return out;
+}
+function grayOf(ctx, w, h) {
+  const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  return g;
+}
+const METHODS = [['threshold', 'Threshold'], ['bayer', 'Bayer 4×4'], ['halftone', 'Halftone'], ['floyd', 'Floyd–Steinberg'], ['atkinson', 'Atkinson']];
+
+function buildTestSheet() {
+  const H = 640, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#000'; x.strokeStyle = '#000'; x.textBaseline = 'top';
+  const inten = +$('intensity').value;
+  x.font = 'bold 22px system-ui,sans-serif';
+  x.fillText('MXW01 test sheet', 4, 4);
+  x.font = '14px system-ui,sans-serif';
+  x.fillText(`intensity ${inten} (0x${inten.toString(16).toUpperCase().padStart(2, '0')}) · ${new Date().toLocaleDateString()}`, 4, 30);
+
+  // width ruler: edge markers + ticks every 8 dots, long ticks every 48
+  x.fillRect(0, 52, W, 1);
+  for (let i = 0; i < W; i += 8) x.fillRect(i, 53, 1, i % 48 === 0 ? 12 : 5);
+  x.fillRect(W - 1, 53, 1, 12);
+  x.fillRect(0, 46, 2, 22); x.fillRect(W - 2, 46, 2, 22);
+
+  // gradient band labels (bands are filled in after thresholding)
+  const bands = [];
+  let y = 74;
+  for (const [m, label] of METHODS) { x.fillText(label, 4, y); bands.push([m, y + 17]); y += 57; }
+
+  // line thickness block (y 362–408)
+  x.fillText('lines 1–4', 4, 362);
+  let ly = 382;
+  for (let t = 1; t <= 4; t++) { x.fillRect(4, ly, 180, t); ly += t + 6; }
+  let vx = 200;
+  for (let t = 1; t <= 4; t++) { x.fillRect(vx, 362, t, 46); vx += t + 8; }
+  // checkerboards: 1-dot and 2-dot (shows dot spread)
+  for (let cy = 0; cy < 46; cy++) for (let cx = 0; cx < 48; cx++) {
+    if ((cx + cy) & 1) x.fillRect(262 + cx, 362 + cy, 1, 1);
+    if (((cx >> 1) + (cy >> 1)) & 1) x.fillRect(326 + cx, 362 + cy, 1, 1);
+  }
+
+  // aspect square with circle + diagonals (y 420–580)
+  x.lineWidth = 2;
+  x.strokeRect(5, 421, 158, 158);
+  x.beginPath(); x.arc(84, 500, 76, 0, Math.PI * 2); x.stroke();
+  x.beginPath(); x.moveTo(5, 421); x.lineTo(163, 579); x.moveTo(163, 421); x.lineTo(5, 579); x.stroke();
+  x.fillRect(180, 420, 64, 64);
+  x.fillText('solid', 252, 444);
+  x.font = '10px system-ui,sans-serif'; x.fillText('10px Zażółć gęślą jaźń 123', 180, 496);
+  x.font = '14px system-ui,sans-serif'; x.fillText('14px Zażółć gęślą 123', 180, 514);
+  x.font = '18px system-ui,sans-serif'; x.fillText('18px Zażółć 123', 180, 536);
+  x.font = '12px system-ui,sans-serif';
+  x.fillText('square 160×160 dots = 20×20 mm at 8 dots/mm', 4, 592);
+  x.fillText('— end —', 160, 614);
+
+  const bits = dither(grayOf(x, W, H), W, H, 'threshold');
+  const BH = 34, grad = new Float32Array(W * BH);
+  for (let by = 0; by < BH; by++) for (let bx = 0; bx < W; bx++) grad[by * W + bx] = 255 * (1 - bx / (W - 1));
+  for (const [m, by] of bands) bits.set(dither(grad, W, BH, m), by * W);
+  return { bits, h: H };
+}
+
+function buildPhoto() {
+  const h = Math.max(1, Math.min(2000, Math.round(photo.naturalHeight * W / photo.naturalWidth)));
+  const c = document.createElement('canvas');
+  c.width = W; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, h);
+  x.drawImage(photo, 0, 0, W, h);
+  const g = grayOf(x, W, h);
+  const b = +$('bright').value, ct = +$('contrast').value;
+  const f = (259 * (ct + 255)) / (255 * (259 - ct));
+  for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, f * (g[i] - 128) + 128 + b));
+  return { bits: dither(g, W, h, $('method').value), h };
+}
+
+// ---------- preview ----------
+function render() {
+  current = mode === 'test' ? buildTestSheet() : (photo ? buildPhoto() : null);
+  const cv = $('preview'), ctx = cv.getContext('2d');
+  if (!current) {
+    cv.width = W; cv.height = 80;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 80);
+    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Choose a photo', W / 2, 44);
+    $('dims').textContent = '';
+    return;
+  }
+  cv.width = W; cv.height = current.h;
+  const id = ctx.createImageData(W, current.h);
+  for (let i = 0; i < current.bits.length; i++) {
+    const v = current.bits[i] ? 0 : 255;
+    id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(id, 0, 0);
+  $('dims').textContent = `${W} × ${current.h} dots · about ${Math.round(current.h / 8)} mm of paper (+ feed)`;
+}
+let rq = 0;
+const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
+
+function setMode(m) {
+  mode = m;
+  $('tabTest').classList.toggle('sec', m !== 'test');
+  $('tabPhoto').classList.toggle('sec', m !== 'photo');
+  $('photoCtl').classList.toggle('hide', m !== 'photo');
+  render();
+}
+$('tabTest').onclick = () => setMode('test');
+$('tabPhoto').onclick = () => setMode('photo');
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.src = URL.createObjectURL(f);
+  try { await img.decode(); photo = img; render(); log(`Photo loaded: ${img.naturalWidth}×${img.naturalHeight}`); }
+  catch { log('Could not read that image.'); }
+};
+for (const id of ['bright', 'contrast']) $(id).oninput = () => { $(id + 'V').textContent = $(id).value; renderSoon(); };
+$('method').onchange = render;
+function showIntensity() { const v = +$('intensity').value; $('intensityV').textContent = `${v} · 0x${v.toString(16).toUpperCase().padStart(2, '0')}`; }
+$('intensity').oninput = () => { showIntensity(); saveSettings(); if (mode === 'test') renderSoon(); };
+for (const id of ['feed', 'chunk', 'delay']) $(id).onchange = saveSettings;
+
+// ---------- print ----------
+function setBusy(b) { busy = b; setConn(!!(dev && dev.gatt.connected)); $('prog').classList.toggle('hide', !b); }
+async function doPrint() {
+  if (!current) { log('Nothing to print yet.'); return; }
+  setBusy(true);
+  try {
+    const H = Math.max(90, current.h + Math.max(0, +$('feed').value || 0));
+    const buf = new Uint8Array(H * BPL);
+    for (let y = 0; y < current.h; y++) for (let x = 0; x < W; x++)
+      if (current.bits[y * W + x]) buf[y * BPL + (x >> 3)] |= 1 << (x & 7);
+
+    const inten = +$('intensity').value;
+    await send(0xA2, [inten]);
+    await sleep(60);
+    const s = await readStatus();
+    if (s.errFlag && !$('ignoreErr').checked)
+      throw new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`);
+
+    const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, 0x00], 5000);
+    if (r[0] !== 0) throw new Error('printer refused the print request (reply ' + hex(r) + ')');
+
+    const cs = +$('chunk').value, dl = +$('delay').value || 0;
+    log(`Sending ${H} lines (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
+    const t0 = performance.now();
+    for (let i = 0; i < buf.length; i += cs) {
+      await writeTo(dataCh, buf.slice(i, i + cs));
+      if (dl) await sleep(dl);
+      $('prog').value = i / buf.length;
+    }
+    $('prog').value = 1;
+    const done = waitFor(0xAA, 15000 + H * 40);
+    await send(0xAD, [0x00]);
+    try { await done; log(`Print complete ✓ (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
+    catch { log('No "print complete" message received – check whether it printed.'); }
+  } catch (err) {
+    log('Print failed:', err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+$('btnPrint').onclick = doPrint;
+
+// ---------- init ----------
+showIntensity();
+setMode('test');
+if (!navigator.bluetooth) log('Note: this browser has no Web Bluetooth. Use Bluefy on iPhone/iPad, or Chrome/Edge on a computer.');
+</script>
+</body>
