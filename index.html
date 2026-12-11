@@ -63,9 +63,15 @@ progress{width:100%;height:8px;margin-top:10px}
     <button id="tabTest">Test sheet</button>
     <button id="tabPhoto" class="sec">Photo</button>
   </div>
+  <label><span>Print mode</span>
+    <select id="pmode">
+      <option value="1bit">Standard (1-bit dots)</option>
+      <option value="hd">HD grayscale (4-bit, experimental)</option>
+    </select>
+  </label>
   <div id="photoCtl" class="hide">
     <input id="file" type="file" accept="image/*">
-    <label><span>Dithering</span>
+    <label id="methodRow"><span>Dithering</span>
       <select id="method">
         <option value="floyd">Floyd–Steinberg</option>
         <option value="atkinson">Atkinson</option>
@@ -76,7 +82,7 @@ progress{width:100%;height:8px;margin-top:10px}
     </label>
     <label><span>Brightness</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
     <label><span>Contrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
-    <label><span>Dot-gain fix</span><input id="gain" type="range" min="1" max="4" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
+    <label><span id="gainLabel">Dot-gain fix</span><input id="gain" type="range" min="1" max="4" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
     <div class="row" style="margin:6px 0 10px">
       <button id="rotL" class="sec" style="padding:6px 14px">↺</button>
       <button id="rotR" class="sec" style="padding:6px 14px">↻</button>
@@ -113,14 +119,16 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.3';
+const VERSION = 'v0.4';
 const CHANGES = [
-  'Photos auto-rotate to fill the strip, plus ↺ ↻ buttons',
-  'Dot-gain fix slider (lightens the image before dithering)',
-  '"Paper look" preview with adjustable simulated dot size',
-  'Intensity setting removed (the printer ignores it)'
+  'New "Print mode" option: HD grayscale (4-bit, 16 shades per dot) – experimental',
+  'HD has its own test sheet (16-step wedge + gradients) and its own tone slider',
+  'Dithering choice is hidden in HD mode (HD always spreads error across 16 levels)'
 ];
-const W = 384, BPL = W / 8;
+const W = 384;
+let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
+const gains = { '1bit': 2.5, hd: 1.0 };
+try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains') || '{}')); } catch {}
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -142,7 +150,7 @@ $('btnCopy').onclick = async () => {
 };
 
 // ---------- settings persistence ----------
-const SAVED = ['feed', 'chunk', 'delay', 'gain', 'spread'];
+const SAVED = ['feed', 'chunk', 'delay', 'spread'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
@@ -291,6 +299,62 @@ function dither(g, w, h, method) {
   }
   return out;
 }
+// HD: quantize lightness (0–255) to 16 levels, optionally spreading the error (Floyd–Steinberg).
+// Returns ink amounts 0 (white) … 15 (black), the value the printer expects per pixel.
+function quantize16(g, w, h, diffuse = true) {
+  const out = new Uint8Array(w * h), e = Float32Array.from(g);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = Math.max(0, Math.min(255, e[i]));
+    const k = Math.round(o / 17), err = o - k * 17;
+    out[i] = 15 - k;
+    if (!diffuse) continue;
+    if (x + 1 < w) e[i + 1] += err * 7 / 16;
+    if (y + 1 < h) {
+      if (x > 0) e[i + w - 1] += err * 3 / 16;
+      e[i + w] += err * 5 / 16;
+      if (x + 1 < w) e[i + w + 1] += err / 16;
+    }
+  }
+  return out;
+}
+function buildHdTestSheet() {
+  const H = 520, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  x.textBaseline = 'top';
+  const g = new Float32Array(W * H).fill(255);
+  const textMask = (draw) => { // draw black text/shapes, then copy as black into g
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#000'; x.strokeStyle = '#000';
+    draw();
+    const t = grayOf(x, W, H);
+    for (let i = 0; i < g.length; i++) if (t[i] < 128) g[i] = 0;
+  };
+  textMask(() => {
+    x.font = 'bold 22px system-ui,sans-serif'; x.fillText('MXW01 HD test sheet', 4, 4);
+    x.font = '14px system-ui,sans-serif';
+    x.fillText(`4-bit grayscale · ${new Date().toLocaleDateString()}`, 4, 30);
+    x.fillText('16-step wedge (ink level 0 → 15)', 4, 56);
+    for (let k = 0; k < 16; k++) x.fillText(String(k), k * 24 + (k < 10 ? 8 : 4), 120);
+    x.fillText('smooth gradient, no error spreading', 4, 146);
+    x.fillText('smooth gradient, error spreading', 4, 218);
+    x.fillText('soft circle', 4, 290);
+  });
+  const fill = (x0, y0, w, h, fn) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) g[yy * W + xx] = fn(xx, yy); };
+  for (let k = 0; k < 16; k++) fill(k * 24, 74, 24, 44, () => 255 - k * 17);         // step wedge
+  fill(0, 164, W, 48, xx => 255 * (1 - xx / (W - 1)));                              // gradients
+  fill(0, 236, W, 48, xx => 255 * (1 - xx / (W - 1)));
+  fill(0, 308, W, 200, (xx, yy) => {                                                // radial soft circle
+    const d = Math.hypot(xx - 192, yy - 408) / 100;
+    return Math.min(255, 255 * d);
+  });
+  const ink = quantize16(g, W, H, false);
+  const spread = quantize16(g.subarray(236 * W, 284 * W), W, 48, true);
+  ink.set(spread, 236 * W);
+  const circ = quantize16(g.subarray(308 * W, 508 * W), W, 200, true);
+  ink.set(circ, 308 * W);
+  return { ink, h: H, hd: true };
+}
 function grayOf(ctx, w, h) {
   const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
@@ -350,7 +414,7 @@ function buildTestSheet() {
   const BH = 34, grad = new Float32Array(W * BH);
   for (let by = 0; by < BH; by++) for (let bx = 0; bx < W; bx++) grad[by * W + bx] = 255 * (1 - bx / (W - 1));
   for (const [m, by] of bands) bits.set(dither(grad, W, BH, m), by * W);
-  return { bits, h: H };
+  return { ink: bits, h: H, hd: false };
 }
 
 function buildPhoto() {
@@ -379,12 +443,13 @@ function buildPhoto() {
     lut[v] = 255 * Math.pow(adj / 255, 1 / n);
   }
   for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
-  return { bits: dither(g, W, h, $('method').value), h };
+  if (pmode === 'hd') return { ink: quantize16(g, W, h, true), h, hd: true };
+  return { ink: dither(g, W, h, $('method').value), h, hd: false };
 }
 
 // ---------- preview ----------
 function render() {
-  current = mode === 'test' ? buildTestSheet() : (photo ? buildPhoto() : null);
+  current = mode === 'test' ? (pmode === 'hd' ? buildHdTestSheet() : buildTestSheet()) : (photo ? buildPhoto() : null);
   const cv = $('preview'), ctx = cv.getContext('2d');
   if (!current) {
     cv.width = W; cv.height = 80;
@@ -393,7 +458,21 @@ function render() {
     $('dims').textContent = '';
     return;
   }
-  if (view === 'paper') {
+  if (current.hd) {
+    // HD: each pixel is a shade between paper and ink. "Paper look" uses the paper/ink colours
+    // and smooth scaling; "Exact dots" shows the 16 raw grey levels, pixel for pixel.
+    const paper = view === 'paper' ? [242, 241, 236] : [255, 255, 255];
+    const inkC = view === 'paper' ? [38, 38, 42] : [0, 0, 0];
+    cv.width = W; cv.height = current.h;
+    cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
+    const id = ctx.createImageData(W, current.h);
+    for (let i = 0; i < current.ink.length; i++) {
+      const t = current.ink[i] / 15;
+      for (let ch = 0; ch < 3; ch++) id.data[i * 4 + ch] = paper[ch] + (inkC[ch] - paper[ch]) * t;
+      id.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
+  } else if (view === 'paper') {
     // Paper look: every dot drawn as a soft ellipse larger than its cell (taller along the feed),
     // dark grey ink on off-white paper, so neighbours merge like on the real print.
     const S = 3, d = +$('spread').value;
@@ -406,7 +485,7 @@ function render() {
     for (let y = 0; y < current.h; y++) {
       const cy = (y + 0.5) * S, row = y * W;
       for (let xx = 0; xx < W; xx++) {
-        if (!current.bits[row + xx]) continue;
+        if (!current.ink[row + xx]) continue;
         const cx = (xx + 0.5) * S;
         ctx.moveTo(cx + rx, cy);
         ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -417,13 +496,13 @@ function render() {
     cv.width = W; cv.height = current.h;
     cv.style.imageRendering = 'pixelated';
     const id = ctx.createImageData(W, current.h);
-    for (let i = 0; i < current.bits.length; i++) {
-      const v = current.bits[i] ? 0 : 255;
+    for (let i = 0; i < current.ink.length; i++) {
+      const v = current.ink[i] ? 0 : 255;
       id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
   }
-  $('dims').textContent = `${W} × ${current.h} dots · ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm (+ feed)`;
+  $('dims').textContent = `${W} × ${current.h} dots · ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm (+ feed) · ${current.hd ? 'HD 4-bit' : '1-bit'}`;
   if (mode === 'photo' && photo) $('rotInfo').textContent = `rotated ${rot * 90}°`;
 }
 let rq = 0;
@@ -455,7 +534,21 @@ $('rotR').onclick = () => { rot = (rot + 1) % 4; render(); };
 for (const id of ['bright', 'contrast']) $(id).oninput = () => { $(id + 'V').textContent = $(id).value; renderSoon(); };
 function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (off)' : ''); }
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
-$('gain').oninput = () => { showGain(); saveSettings(); renderSoon(); };
+$('gain').oninput = () => {
+  gains[pmode] = +$('gain').value;
+  try { localStorage.setItem('pp-gains', JSON.stringify(gains)); } catch {}
+  showGain(); renderSoon();
+};
+function setPmode(m) {
+  pmode = m;
+  $('pmode').value = m;
+  $('gain').value = gains[m];
+  $('gainLabel').textContent = m === 'hd' ? 'Tone (lighten)' : 'Dot-gain fix';
+  $('methodRow').classList.toggle('hide', m === 'hd');
+  try { localStorage.setItem('pp-pmode', m); } catch {}
+  showGain(); render();
+}
+$('pmode').onchange = () => setPmode($('pmode').value);
 $('spread').oninput = () => { showSpread(); saveSettings(); renderSoon(); };
 $('method').onchange = render;
 function setView(v) {
@@ -475,20 +568,26 @@ async function doPrint() {
   if (!current) { log('Nothing to print yet.'); return; }
   setBusy(true);
   try {
+    const hd = current.hd;
+    const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
     const H = Math.max(90, current.h + Math.max(0, +$('feed').value || 0));
     const buf = new Uint8Array(H * BPL);
-    for (let y = 0; y < current.h; y++) for (let x = 0; x < W; x++)
-      if (current.bits[y * W + x]) buf[y * BPL + (x >> 3)] |= 1 << (x & 7);
+    for (let y = 0; y < current.h; y++) for (let x = 0; x < W; x++) {
+      const v = current.ink[y * W + x];
+      if (!v) continue;
+      if (hd) buf[y * BPL + (x >> 1)] |= v << ((x & 1) ? 0 : 4);   // left pixel in high nibble
+      else buf[y * BPL + (x >> 3)] |= 1 << (x & 7);                // leftmost pixel in bit 0
+    }
 
     const s = await readStatus();
     if (s.errFlag && !$('ignoreErr').checked)
       throw new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`);
 
-    const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, 0x00], 5000);
+    const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, hd ? 0x02 : 0x00], 5000);
     if (r[0] !== 0) throw new Error('printer refused the print request (reply ' + hex(r) + ')');
 
     const cs = +$('chunk').value, dl = +$('delay').value || 0;
-    log(`Sending ${H} lines (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
+    log(`Sending ${H} lines, ${hd ? 'HD 4-bit' : '1-bit'} (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
     const t0 = performance.now();
     for (let i = 0; i < buf.length; i += cs) {
       await writeTo(dataCh, buf.slice(i, i + cs));
@@ -528,6 +627,7 @@ showGain();
 showSpread();
 view = 'paper';
 $('spreadRow').classList.remove('hide');
+setPmode(pmode);
 setMode('test');
 if (!navigator.bluetooth) log('Note: this browser has no Web Bluetooth. Use Bluefy on iPhone/iPad, or Chrome/Edge on a computer.');
 </script>
