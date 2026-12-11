@@ -140,10 +140,11 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.15';
+const VERSION = 'v0.16';
 const CHANGES = [
-  'Local contrast is now remembered per mode: 1.0 for HD, 0.6 for 1-bit by default',
-  'HD defaults are now: Green filter, Local contrast 1.0, Tone 1.5 – tuned on the boat photo'
+  'HD now models heat build-up: in large dark areas the printer prints every shade darker, so the page picks lighter levels there',
+  'Dark photos (night skylines) keep more separation between dark tones, e.g. building edges against the sky',
+  'The HD preview simulates the same effect, so where tones still merge on paper they also merge on screen'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -342,22 +343,72 @@ const HD_DARK = [0, 0, 0, 0.04, 0.08, 0.13, 0.20, 0.28, 0.36, 0.45, 0.55, 0.63, 
 const HD_USABLE = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]; // levels 1–2 are skipped
 // Photos in HD: pick, per pixel, the usable level whose printed darkness is closest to the target,
 // and spread the leftover darkness to neighbours (Floyd–Steinberg), so tones land on real shades.
+// Heat build-up model: in large dark areas the head stays hot and every level prints darker
+// than on the wedge. "heat" is a running average of printed darkness over the last ~10 lines
+// (smoothed sideways); above HEAT_START it pushes levels towards black.
+const HEAT_START = 0.4, HEAT_GAIN = 3.0, HEAT_MAX = 0.6;
+function heatFactor(m) {
+  if (m <= HEAT_START) return 0;
+  const r = (m - HEAT_START) / (1 - HEAT_START);
+  return Math.min(HEAT_MAX, HEAT_GAIN * r * r);
+}
+function makeHeatTracker(w) {
+  const ema = new Float32Array(w), row = new Float32Array(w), sm = new Float32Array(w);
+  const R = 8;
+  return {
+    smooth() { // sideways box blur of the running average
+      let s = 0;
+      for (let x = -R; x <= R; x++) s += ema[Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) {
+        sm[x] = s / (2 * R + 1);
+        s += ema[Math.min(w - 1, x + R + 1)] - ema[Math.max(0, x - R)];
+      }
+      return sm;
+    },
+    set(x, d) { row[x] = d; },
+    endRow() { for (let x = 0; x < w; x++) ema[x] = 0.9 * ema[x] + 0.1 * row[x]; }
+  };
+}
+const printedDark = (k, f) => HD_PRINT[k] + (1 - HD_PRINT[k]) * f;
+// Photos in HD: per pixel, pick the usable level whose printed darkness (including heat build-up)
+// is closest to the target, and spread the leftover to neighbours (Floyd–Steinberg).
 function quantizeHd(g, w, h) {
   const out = new Uint8Array(w * h);
   const e = new Float32Array(w * h);
   for (let i = 0; i < g.length; i++) e[i] = (1 - g[i] / 255) * HD_PRINT[15]; // target darkness, scaled to the darkest printable
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, t = Math.max(0, Math.min(HD_PRINT[15], e[i]));
-    let best = 0, bd = Infinity;
-    for (const k of HD_USABLE) { const d = Math.abs(HD_PRINT[k] - t); if (d < bd) { bd = d; best = k; } }
-    out[i] = best;
-    const err = t - HD_PRINT[best];
-    if (x + 1 < w) e[i + 1] += err * 7 / 16;
-    if (y + 1 < h) {
-      if (x > 0) e[i + w - 1] += err * 3 / 16;
-      e[i + w] += err * 5 / 16;
-      if (x + 1 < w) e[i + w + 1] += err / 16;
+  const heat = makeHeatTracker(w);
+  for (let y = 0; y < h; y++) {
+    const m = heat.smooth();
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, f = heatFactor(m[x]);
+      const t = Math.max(0, Math.min(1, e[i]));
+      let best = 0, bd = Infinity, bv = 0;
+      for (const k of HD_USABLE) { const v = k ? printedDark(k, f) : 0; const d = Math.abs(v - t); if (d < bd) { bd = d; best = k; bv = v; } }
+      out[i] = best;
+      heat.set(x, HD_PRINT[best]);
+      const err = t - bv;
+      if (x + 1 < w) e[i + 1] += err * 7 / 16;
+      if (y + 1 < h) {
+        if (x > 0) e[i + w - 1] += err * 3 / 16;
+        e[i + w] += err * 5 / 16;
+        if (x + 1 < w) e[i + w + 1] += err / 16;
+      }
     }
+    heat.endRow();
+  }
+  return out;
+}
+// Same heat model, used by the preview to show how the levels will actually look on paper.
+function simulateHd(ink, w, h) {
+  const out = new Float32Array(w * h), heat = makeHeatTracker(w);
+  for (let y = 0; y < h; y++) {
+    const m = heat.smooth();
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = ink[i];
+      const v = k ? printedDark(k, heatFactor(m[x])) : 0;
+      out[i] = v; heat.set(x, HD_PRINT[k]);
+    }
+    heat.endRow();
   }
   return out;
 }
@@ -559,8 +610,9 @@ function render() {
     cv.width = W; cv.height = current.h;
     cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
     const id = ctx.createImageData(W, current.h);
+    const sim = view === 'paper' && mode === 'photo' ? simulateHd(current.ink, W, current.h) : null;
     for (let i = 0; i < current.ink.length; i++) {
-      const t = view === 'paper' ? (mode === 'photo' ? HD_PRINT : HD_DARK)[current.ink[i]] : current.ink[i] / 15;
+      const t = view === 'paper' ? (sim ? sim[i] : HD_DARK[current.ink[i]]) : current.ink[i] / 15;
       for (let ch = 0; ch < 3; ch++) id.data[i * 4 + ch] = paper[ch] + (inkC[ch] - paper[ch]) * t;
       id.data[i * 4 + 3] = 255;
     }
