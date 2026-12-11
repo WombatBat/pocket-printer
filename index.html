@@ -108,11 +108,15 @@ progress{width:100%;height:8px;margin-top:10px}
   <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="24"></label>
   <label><span>Print speed 1-bit (lines/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
   <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="14.5"></label>
+  <label><span>Wait until head ≤ (°C, 0 = off)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
+  <label><span>Also wait in 1-bit mode</span><input id="coolAll" type="checkbox"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
   <p class="hint">If printing stops halfway or comes out garbled, lower the chunk size or raise the delay.</p>
 </section>
 
 <button id="btnPrint" class="big" disabled>Print</button>
+<p id="coolMsg" class="hint" style="text-align:center;font-size:14px"></p>
+<button id="btnCancel" class="sec hide" style="width:100%">Cancel waiting</button>
 <progress id="prog" value="0" max="1" class="hide"></progress>
 
 <section style="margin-top:12px">
@@ -122,11 +126,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.9';
+const VERSION = 'v0.10';
 const CHANGES = [
-  'HD default is now Tone 4.0 with no extra brightness (clearer faces than +40)',
-  'Brightness slider in HD works normally again – raise it yourself for bright skies or sails',
-  'HD "Paper look" preview recalibrated to match the Tone 4.0 print'
+  'Cool-down queue: HD prints wait until the print head is at or below 35 °C (adjustable, 0 = off)',
+  'Shows a countdown-style message while cooling, with a "Cancel waiting" button',
+  'Optional: also wait in 1-bit mode (checkbox under Print settings)',
+  'The log records head temperature and battery at the start of every print'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -158,7 +163,7 @@ $('btnCopy').onclick = async () => {
 };
 
 // ---------- settings persistence ----------
-const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd'];
+const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd', 'coolTo'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
@@ -600,9 +605,11 @@ function setView(v) {
 }
 $('viewPaper').onclick = () => setView('paper');
 $('viewDots').onclick = () => setView('dots');
-for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd']) $(id).onchange = saveSettings;
+for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd', 'coolTo']) $(id).onchange = saveSettings;
 
 // ---------- print ----------
+let cancelWait = false;
+$('btnCancel').onclick = () => { cancelWait = true; };
 function setBusy(b) { busy = b; setConn(!!(dev && dev.gatt.connected)); $('prog').classList.toggle('hide', !b); }
 async function doPrint() {
   if (!current) { log('Nothing to print yet.'); return; }
@@ -619,9 +626,28 @@ async function doPrint() {
       else buf[y * BPL + (x >> 3)] |= 1 << (x & 7);                // leftmost pixel in bit 0
     }
 
-    const s = await readStatus();
+    let s = await readStatus();
     if (s.errFlag && !$('ignoreErr').checked)
       throw new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`);
+
+    // Cool-down queue: a hot head prints darker, so wait until it is back below the limit.
+    const coolTo = +$('coolTo').value || 0;
+    if (coolTo > 0 && (hd || $('coolAll').checked) && s.temp !== undefined && s.temp > coolTo) {
+      cancelWait = false;
+      $('btnCancel').classList.remove('hide');
+      const t0w = performance.now();
+      log(`Head is ${s.temp} °C – waiting until it cools to ${coolTo} °C…`);
+      while (s.temp > coolTo) {
+        $('coolMsg').textContent = `Cooling down: head ${s.temp} °C → ${coolTo} °C (${Math.round((performance.now() - t0w) / 1000)} s)`;
+        for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
+        if (cancelWait) { $('coolMsg').textContent = ''; $('btnCancel').classList.add('hide'); throw new Error('cancelled while waiting for the head to cool'); }
+        s = await readStatus();
+      }
+      $('coolMsg').textContent = '';
+      $('btnCancel').classList.add('hide');
+      log(`Head cooled to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
+    }
+    log(`Starting print: head ${s.temp} °C, battery ${s.battery}%`);
 
     const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, hd ? 0x02 : 0x00], 5000);
     if (r[0] !== 0) throw new Error('printer refused the print request (reply ' + hex(r) + ')');
