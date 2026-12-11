@@ -47,6 +47,7 @@ progress{width:100%;height:8px;margin-top:10px}
     <button id="btnBattery" class="sec" disabled>Battery</button>
     <span id="conn" class="pill">not connected</span>
   </div>
+  <button id="btnScanAll" class="sec" style="margin-top:8px;font-size:13px;padding:6px 10px">Printer not listed? Show all devices</button>
   <div id="statusOut" class="kv"></div>
 </section>
 
@@ -182,16 +183,17 @@ function setConn(on) {
   $('btnConnect').textContent = on ? 'Disconnect' : 'Connect';
   for (const id of ['btnStatus', 'btnBattery', 'btnPrint']) $(id).disabled = !on || busy;
 }
-async function connect() {
+async function connect(showAll = false) {
   if (!navigator.bluetooth) {
     log('Web Bluetooth is not available in this browser. On iPhone/iPad open this page in Bluefy; on a computer use Chrome or Edge.');
     return;
   }
   try {
-    dev = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: 'MXW' }, { services: [U('ae30')] }],
-      optionalServices: [U('ae30'), U('af30')]
-    });
+    const opts = showAll
+      ? { acceptAllDevices: true, optionalServices: [U('ae30'), U('af30')] }
+      : { filters: [{ namePrefix: 'MXW' }, { services: [U('ae30')] }], optionalServices: [U('ae30'), U('af30')] };
+    log(showAll ? 'Scanning for all devices…' : 'Scanning for MXW printers…');
+    dev = await navigator.bluetooth.requestDevice(opts);
     dev.addEventListener('gattserverdisconnected', () => { log('Disconnected.'); ctrl = dataCh = notifCh = null; setConn(false); });
     log('Selected', dev.name || '(unnamed)');
     const gatt = await dev.gatt.connect();
@@ -212,8 +214,9 @@ async function connect() {
 }
 $('btnConnect').onclick = () => {
   if (dev && dev.gatt.connected) dev.gatt.disconnect();
-  else connect();
+  else connect(false);
 };
+$('btnScanAll').onclick = () => connect(true);
 
 // ---------- status ----------
 const ERR = { 1: 'no paper', 9: 'no paper', 4: 'overheated', 8: 'low battery' };
