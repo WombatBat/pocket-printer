@@ -140,12 +140,11 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.13';
+const VERSION = 'v0.14';
 const CHANGES = [
-  'While printing, a full-screen "Printing…" overlay reminds you to keep the screen open',
-  'The screen is kept awake during printing (where the browser supports it)',
-  'The log warns if the page goes to the background mid-print (that caused the cut-off)',
-  'Colour filter is remembered per mode: Green for HD, Orange for 1-bit by default'
+  'HD darkness table rebuilt from your photographed test-sheet wedge (measured, not estimated)',
+  'Levels 5 and 6 print almost the same grey, and 12–15 are equally black – photos now account for that, so similar tones (elbow vs sky) get pushed further apart',
+  'HD preview uses the same measured values, so it should no longer overstate contrast'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -157,7 +156,7 @@ try { Object.assign(gains, JSON.parse(localStorage.getItem('pp-gains3') || '{}')
 // HD_BRIGHT is an optional built-in brightness lift (off); HD_PRINT is how dark each level really
 // prints inside a dense photo (much darker than on the test-sheet wedge, likely from head heat build-up).
 const HD_BRIGHT = 0;
-const HD_PRINT = [0, 0, 0, 0.10, 0.18, 0.28, 0.40, 0.51, 0.59, 0.68, 0.76, 0.80, 0.84, 0.89, 0.93, 0.96]; // between the wedge and the photo prints
+const HD_PRINT = [0, 0, 0, 0.10, 0.22, 0.33, 0.39, 0.49, 0.56, 0.63, 0.71, 0.87, 0.96, 0.96, 0.96, 0.96]; // measured from the HD test-sheet wedge (11 Dec)
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
