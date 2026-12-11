@@ -70,14 +70,24 @@ progress{width:100%;height:8px;margin-top:10px}
     </label>
     <label><span>Brightness</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
     <label><span>Contrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
+    <label><span>Dot-gain fix</span><input id="gain" type="range" min="1" max="4" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
+    <div class="row" style="margin:6px 0 10px">
+      <button id="rotL" class="sec" style="padding:6px 14px">↺</button>
+      <button id="rotR" class="sec" style="padding:6px 14px">↻</button>
+      <span id="rotInfo" class="kv" style="margin:0"></span>
+    </div>
   </div>
+  <div class="tabs" style="margin-top:4px">
+    <button id="viewPaper" style="padding:6px">Paper look</button>
+    <button id="viewDots" class="sec" style="padding:6px">Exact dots</button>
+  </div>
+  <label id="spreadRow"><span>Simulated dot size</span><input id="spread" type="range" min="1" max="2.2" step="0.05" value="1.5"><span id="spreadV" class="val"></span></label>
   <canvas id="preview" width="384" height="80"></canvas>
   <p id="dims" class="hint"></p>
 </section>
 
 <section>
   <h2>Print settings</h2>
-  <label><span>Intensity</span><input id="intensity" type="range" min="0" max="255" value="93"><span id="intensityV" class="val"></span></label>
   <label><span>Feed after (lines)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
   <label><span>Chunk size (bytes)</span>
     <select id="chunk"><option>20</option><option selected>48</option><option>96</option><option>128</option><option>180</option></select>
@@ -104,7 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
 
 let dev = null, ctrl = null, dataCh = null, notifCh = null, busy = false;
-let mode = 'test', photo = null, current = null;
+let mode = 'test', photo = null, current = null, rot = 0, view = 'paper';
 const waiters = new Map();
 
 // ---------- log ----------
@@ -119,7 +129,7 @@ $('btnCopy').onclick = async () => {
 };
 
 // ---------- settings persistence ----------
-const SAVED = ['intensity', 'feed', 'chunk', 'delay'];
+const SAVED = ['feed', 'chunk', 'delay', 'gain', 'spread'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
@@ -281,11 +291,10 @@ function buildTestSheet() {
   const x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#000'; x.strokeStyle = '#000'; x.textBaseline = 'top';
-  const inten = +$('intensity').value;
   x.font = 'bold 22px system-ui,sans-serif';
   x.fillText('MXW01 test sheet', 4, 4);
   x.font = '14px system-ui,sans-serif';
-  x.fillText(`intensity ${inten} (0x${inten.toString(16).toUpperCase().padStart(2, '0')}) · ${new Date().toLocaleDateString()}`, 4, 30);
+  x.fillText(`raw dots, no compensation · ${new Date().toLocaleDateString()}`, 4, 30);
 
   // width ruler: edge markers + ticks every 8 dots, long ticks every 48
   x.fillRect(0, 52, W, 1);
@@ -332,16 +341,31 @@ function buildTestSheet() {
 }
 
 function buildPhoto() {
-  const h = Math.max(1, Math.min(2000, Math.round(photo.naturalHeight * W / photo.naturalWidth)));
+  const odd = rot & 1;
+  const sw = odd ? photo.naturalHeight : photo.naturalWidth;
+  const sh = odd ? photo.naturalWidth : photo.naturalHeight;
+  const h = Math.max(1, Math.min(2400, Math.round(sh * W / sw)));
   const c = document.createElement('canvas');
   c.width = W; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true });
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, h);
-  x.drawImage(photo, 0, 0, W, h);
+  x.save();
+  x.translate(W / 2, h / 2);
+  x.rotate(rot * Math.PI / 2);
+  const dw = odd ? h : W, dh = odd ? W : h;
+  x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
+  x.restore();
   const g = grayOf(x, W, h);
-  const b = +$('bright').value, ct = +$('contrast').value;
+  const b = +$('bright').value, ct = +$('contrast').value, n = +$('gain').value;
   const f = (259 * (ct + 255)) / (255 * (259 - ct));
-  for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, f * (g[i] - 128) + 128 + b));
+  // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
+  // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
+  const lut = new Float32Array(256);
+  for (let v = 0; v < 256; v++) {
+    const adj = Math.max(0, Math.min(255, f * (v - 128) + 128 + b));
+    lut[v] = 255 * Math.pow(adj / 255, 1 / n);
+  }
+  for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
   return { bits: dither(g, W, h, $('method').value), h };
 }
 
@@ -356,14 +380,38 @@ function render() {
     $('dims').textContent = '';
     return;
   }
-  cv.width = W; cv.height = current.h;
-  const id = ctx.createImageData(W, current.h);
-  for (let i = 0; i < current.bits.length; i++) {
-    const v = current.bits[i] ? 0 : 255;
-    id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
+  if (view === 'paper') {
+    // Paper look: every dot drawn as a soft ellipse larger than its cell (taller along the feed),
+    // dark grey ink on off-white paper, so neighbours merge like on the real print.
+    const S = 3, d = +$('spread').value;
+    cv.width = W * S; cv.height = current.h * S;
+    cv.style.imageRendering = 'auto';
+    ctx.fillStyle = '#f2f1ec'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#26262a';
+    const rx = S * d * 0.45, ry = S * d * 0.55;
+    ctx.beginPath();
+    for (let y = 0; y < current.h; y++) {
+      const cy = (y + 0.5) * S, row = y * W;
+      for (let xx = 0; xx < W; xx++) {
+        if (!current.bits[row + xx]) continue;
+        const cx = (xx + 0.5) * S;
+        ctx.moveTo(cx + rx, cy);
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  } else {
+    cv.width = W; cv.height = current.h;
+    cv.style.imageRendering = 'pixelated';
+    const id = ctx.createImageData(W, current.h);
+    for (let i = 0; i < current.bits.length; i++) {
+      const v = current.bits[i] ? 0 : 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
   }
-  ctx.putImageData(id, 0, 0);
-  $('dims').textContent = `${W} × ${current.h} dots · about ${Math.round(current.h / 8)} mm of paper (+ feed)`;
+  $('dims').textContent = `${W} × ${current.h} dots · ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm (+ feed)`;
+  if (mode === 'photo' && photo) $('rotInfo').textContent = `rotated ${rot * 90}°`;
 }
 let rq = 0;
 const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
@@ -381,13 +429,31 @@ $('file').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image();
   img.src = URL.createObjectURL(f);
-  try { await img.decode(); photo = img; render(); log(`Photo loaded: ${img.naturalWidth}×${img.naturalHeight}`); }
-  catch { log('Could not read that image.'); }
+  try {
+    await img.decode();
+    photo = img;
+    rot = img.naturalWidth > img.naturalHeight ? 1 : 0; // landscape → turn it to fill the strip
+    render();
+    log(`Photo loaded: ${img.naturalWidth}×${img.naturalHeight}${rot ? ' (auto-rotated to fit)' : ''}`);
+  } catch { log('Could not read that image.'); }
 };
+$('rotL').onclick = () => { rot = (rot + 3) % 4; render(); };
+$('rotR').onclick = () => { rot = (rot + 1) % 4; render(); };
 for (const id of ['bright', 'contrast']) $(id).oninput = () => { $(id + 'V').textContent = $(id).value; renderSoon(); };
+function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (off)' : ''); }
+function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
+$('gain').oninput = () => { showGain(); saveSettings(); renderSoon(); };
+$('spread').oninput = () => { showSpread(); saveSettings(); renderSoon(); };
 $('method').onchange = render;
-function showIntensity() { const v = +$('intensity').value; $('intensityV').textContent = `${v} · 0x${v.toString(16).toUpperCase().padStart(2, '0')}`; }
-$('intensity').oninput = () => { showIntensity(); saveSettings(); if (mode === 'test') renderSoon(); };
+function setView(v) {
+  view = v;
+  $('viewPaper').classList.toggle('sec', v !== 'paper');
+  $('viewDots').classList.toggle('sec', v !== 'dots');
+  $('spreadRow').classList.toggle('hide', v !== 'paper');
+  render();
+}
+$('viewPaper').onclick = () => setView('paper');
+$('viewDots').onclick = () => setView('dots');
 for (const id of ['feed', 'chunk', 'delay']) $(id).onchange = saveSettings;
 
 // ---------- print ----------
@@ -401,9 +467,6 @@ async function doPrint() {
     for (let y = 0; y < current.h; y++) for (let x = 0; x < W; x++)
       if (current.bits[y * W + x]) buf[y * BPL + (x >> 3)] |= 1 << (x & 7);
 
-    const inten = +$('intensity').value;
-    await send(0xA2, [inten]);
-    await sleep(60);
     const s = await readStatus();
     if (s.errFlag && !$('ignoreErr').checked)
       throw new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`);
@@ -433,7 +496,10 @@ async function doPrint() {
 $('btnPrint').onclick = doPrint;
 
 // ---------- init ----------
-showIntensity();
+showGain();
+showSpread();
+view = 'paper';
+$('spreadRow').classList.remove('hide');
 setMode('test');
 if (!navigator.bluetooth) log('Note: this browser has no Web Bluetooth. Use Bluefy on iPhone/iPad, or Chrome/Edge on a computer.');
 </script>
