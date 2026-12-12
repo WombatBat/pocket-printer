@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.39** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.40** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -109,6 +109,11 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - With 2+ photos (Photo tab only) a strip under the preview shows ‹ thumbnails › (rotation shown, crop not), "Photo X of N" and **Remove**; swiping left/right on the preview also switches. The Print button says "Print N photos" (plus the tile count for posters).
 - Printing works like a poster: one job per photo (or per tile, when a poster layout is chosen: every photo becomes its own poster), each built only when its turn comes (`buildQueued(i)`). Single photos in a queue get cut marks and 2 mm (`Q_PAD`) white above and below (`markJob`), the last one the closing mark. 2.5 s pause and the head cool-down check between jobs, "Stop after this photo/tile", feed only after the last.
 - Checked in headless Chromium with a stubbed printer; **not yet on the iPhone/iPad or on paper** (multi-select in Bluefy's file picker still to be confirmed).
+
+## v0.40: cool-down estimate
+
+- From the second status poll of a cool-down wait (≥ 4 s in, polls are every 5 s), the overlay adds "about X left": average rate since the wait began, `(T0 − T) / elapsed`, extrapolated linearly to the target (`(T − coolTo) / rate`). While the reading hasn't dropped yet it says "estimating time left…". `fmtLeft` rounds to 5 s under a minute, 10 s above. The log line at the end now includes the start temperature, so the estimate can be compared with reality.
+- Linear is a first guess: real cooling slows as the head nears room temperature, so the estimate will tend to run short near the end.
 
 ## Next steps (agreed plan)
 

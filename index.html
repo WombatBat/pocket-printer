@@ -759,11 +759,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.39';
+const VERSION = 'v0.40';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.40', ['While the printer cools down, it now shows roughly how much time is left, worked out from how fast it has cooled so far']],
   ['v0.39', ['Several photos at once: pick more than one in "Choose photos" (or add more with ＋). They all print one after another with the same settings, with a short cool-down pause in between. Flip through them with ‹ › or the little pictures under the preview; crop and turn each one on its own']],
   ['v0.38', ['New looks! Tap "🎨 Change the look" at the bottom (or the button in the header) and pick one: Paper, Rosemary, Pocket LCD, void.exe, Harry, Dear OS, Paint 98 or Max Verstappen. Your choice is remembered']],
   ['v0.37', ['Crop & zoom: in the Photo tab (✂︎ button next to ↻) and for pictures on the Canvas. Drag the corners or the frame, pinch to zoom, pick a shape like Square or 3:4']],
@@ -2890,6 +2891,13 @@ document.addEventListener('visibilitychange', () => {
 });
 // One print job: job = { ink (W wide, 0 = white), h, hd }. Resolves when the printer reports the
 // job finished; throws on any problem (err.userMsg, if set, is already shown to the user).
+// Time left in words: 5 s steps under a minute, 10 s steps above.
+function fmtLeft(sec) {
+  const t5 = Math.max(5, Math.ceil(sec / 5) * 5);
+  if (t5 < 60) return `${t5} s`;
+  const t = Math.ceil(sec / 10) * 10, m = Math.floor(t / 60), r = t % 60;
+  return `${m} min${r ? ` ${r} s` : ''}`;
+}
 async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
   const hd = job.hd;
   const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
@@ -2915,14 +2923,19 @@ async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
     const t0w = performance.now();
     $('btnStop').classList.remove('hide');
     log(`Head is ${s.temp} °C – waiting until it cools to ${coolTo} °C…`);
+    const T0 = s.temp;
     while (s.temp > coolTo) {
-      overlayMsg(`The printer is resting so ${label ? 'the next ' + label.split(' ')[0] : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round((performance.now() - t0w) / 1000)} s)`);
+      // After the first 5 s cycle: average cooling rate since the start of the wait, extrapolated
+      // linearly to the target temperature.
+      const el = (performance.now() - t0w) / 1000, rate = el >= 4 ? (T0 - s.temp) / el : 0;
+      const eta = el < 4 ? '' : rate > 0 ? `, about ${fmtLeft((s.temp - coolTo) / rate)} left` : ', estimating time left…';
+      overlayMsg(`The printer is resting so ${label ? 'the next ' + label.split(' ')[0] : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round(el)} s${eta})`);
       for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
       if (cancelWait) { notify('Printing stopped.', 'info'); const e = new Error('cancelled while waiting for the head to cool'); e.userMsg = true; throw e; }
       s = await readStatus();
     }
     if (jobCount === 1) $('btnStop').classList.add('hide');
-    log(`Head cooled to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
+    log(`Head cooled from ${T0} to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
   }
   overlayMsg('');
   log(`Starting print${label ? ' ' + label : ''}: head ${s.temp} °C, battery ${s.battery}%`);
