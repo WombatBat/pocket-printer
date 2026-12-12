@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.28** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.29** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -40,7 +40,7 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - The page tracks how many lines the printer has probably finished. Blank lines take 1/80 s, HD lines 1/15 s, 1-bit lines 1/30 s. It keeps about **16 KB** waiting, below the 20 KB hint threshold.
 - On `AE 10` it brakes for 0.7 s and continues about 3% slower. A permanent slowdown made light photos run dry.
 - Near the end, once everything left fits (≤ 24 KB and no hint seen yet), it sends the rest in one go.
-- **Cool-down queue:** HD waits until the head is ≤ 35 °C before starting.
+- **Cool-down queue:** waits until the head is ≤ 35 °C before starting. Since v0.29 this applies to **every print** by default ("Also wait in 1-bit mode" is checked by default and saved in `pp-coolAll`), because fast, dark 1-bit prints overheat too. Before that, only HD and poster tiles waited.
 - **While printing:** a full-screen overlay, a screen wake lock, and a log warning if the page goes to the background.
 - Verified in a simulator (printer at 11–17.5 lines/s: no data lost, complete prints) and on the real printer ("solved").
 
