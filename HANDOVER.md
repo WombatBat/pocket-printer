@@ -87,6 +87,7 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - Imported pictures are scaled to ≤ 900 px. The first non-transparent picture becomes the background (`fill`), others are stickers (60% width). Canvas size: Match photo (height from the background photo's aspect), Square, 3:4, 2:3, Long strip. "Fill canvas" and "↻ 90°" for photos.
 - Text: size 8–600 dots (pinch and slider both change the font size; the wrap width scales with it), fonts, bold, alignment, black/white.
 - v0.28: optional **outline** around the letters in the opposite colour (`o.ol` = width in dots, 1–20, default 3, last width remembered in `pp-cola`). Drawn as `strokeText` with lineWidth 2×ol under the letters; the text box padding grows by the outline width. Letters only, not emojis.
+- v0.34: per-picture **Blend** chips (Normal / Multiply, `o.blend = 'mul'`). Multiply: only the picture's black dots go into the coverage mask, its white dots are transparent, so lower layers show through (double exposure). Part of `cvKey`; the live drag preview draws the grey image with `globalCompositeOperation = 'multiply'`.
 - Undo/redo: snapshots of the whole scene (50 steps). The scene is saved in **IndexedDB** (`pocket-printer` / `kv`: `scene` + `img:<id>` PNG blobs), restored on load; unused images are removed at load.
 - Paste: "Paste picture" button where `navigator.clipboard.read` exists (untested in Bluefy) and normal paste events.
 - Tested in headless Chromium with simulated touch; **not yet tested on the iPhone/iPad or printed**.

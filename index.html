@@ -148,6 +148,12 @@ progress{width:100%;height:8px;margin-top:10px}
       <button id="cvFill" class="sec">Fill canvas</button>
       <button id="cvRot90" class="sec">↻ 90°</button>
     </div>
+    <div class="kv" style="margin:10px 0 6px">Blend</div>
+    <div id="cvBlend" class="chips">
+      <button type="button" data-b="">Normal</button>
+      <button type="button" data-b="mul">Multiply</button>
+    </div>
+    <p id="cvBlendHint" class="hint"></p>
   </div>
 
   <div id="cvPaneText" class="hide">
@@ -357,11 +363,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.33';
+const VERSION = 'v0.34';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.34', ['Canvas: pictures can now blend like a double exposure – choose "Blend: Multiply" on a picture and its white parts let what\'s underneath show through']],
   ['v0.33', ['"What\'s new" now only shows what changed since you last looked']],
   ['v0.32', ['Long texts are no longer cut off at 50 cm: they print in parts of up to 50 cm, with a cool-down pause between the parts']],
   ['v0.31', ['The B / I / U buttons now sit right under the text box, so they stay reachable while the keyboard is open']],
@@ -1709,7 +1716,9 @@ function cvRaster(o) {
     x.drawImage(im.img, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s);
     const d = read(x);
     const t = toInk(d, o.look, $('method').value, gains['1bit']);
-    for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = t[i]; }   // transparent parts stay see-through
+    // Transparent parts stay see-through. Multiply: only the black dots print, white dots let what's below show through.
+    const mul = o.blend === 'mul';
+    for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128 && (!mul || t[i])) { cov[i] = 1; ink[i] = t[i]; }
   } else {
     const L = cvTextLayout(o);
     const tx = mk(); tx.fillStyle = '#000'; tx.translate(o.x, o.y); tx.rotate(o.r);
@@ -1735,7 +1744,7 @@ function cvRaster(o) {
 }
 function cvKey(o) {
   return JSON.stringify([o.x, o.y, o.s, o.r, o.size, o.wrap, o.t, o.font, o.bold, o.align, o.c, o.ol, o.w, o.look, o.emo,
-    o.pts && o.pts.length, o.imgId, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
+    o.pts && o.pts.length, o.imgId, o.blend, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
 }
 function cvLayer(o) { const k = cvKey(o); if (o._k !== k) { o._l = cvRaster(o); o._k = k; } return o._l; }
 function cvComposite(skip) {
@@ -1781,7 +1790,7 @@ function cvDrawLive(x, o) {
   if (o.type === 'stroke') cvStrokePath(x, o, o.c ? '#fff' : '#1e1e1e');
   else {
     x.translate(o.x, o.y); x.rotate(o.r);
-    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
+    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (o.blend === 'mul') x.globalCompositeOperation = 'multiply'; if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
     else {
       const L = cvTextLayout(o);
       if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', 'stroke'); }
@@ -1980,6 +1989,8 @@ function cvPanel() {
     $('cvPHint').textContent = STYLES[s.look.style].h;
     for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']]) { $(id).value = s.look[k]; $(id + 'V').textContent = s.look[k]; }
     $('cvPFilter').value = s.look.filter;
+    cvOn('cvBlend', 'b', s.blend || '');
+    $('cvBlendHint').textContent = s.blend === 'mul' ? 'Black prints, white is see-through: what\'s underneath shows through the light parts, like a double exposure.' : 'The picture covers what\'s underneath it.';
   } else if (s && s.type === 'text') {
     if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
     cvOn('cvFonts', 'f', s.font); cvOn('cvAlign', 'a', s.align); cvOn('cvTColor', 'c', s.c);
@@ -2027,6 +2038,11 @@ $('cvFill').onclick = () => {
   s.fill = true;
   cvObjs = [s, ...cvObjs.filter(q => q !== s)];          // a filling photo goes to the back
   cvFit(); cvLayout(); cvCommit(); cvUpdate(true);
+};
+$('cvBlend').onclick = e => {
+  const bt = e.target.closest('button'), s = cvSel; if (!bt || !s || s.type !== 'photo') return;
+  s.blend = bt.dataset.b || undefined; if (!s.blend) delete s.blend;
+  cvPanel(); cvCommit(); cvUpdate(true);
 };
 $('cvRot90').onclick = () => {
   const s = cvSel; if (!s) return;
