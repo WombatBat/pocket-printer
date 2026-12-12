@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.33** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.38** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -94,6 +94,14 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - Undo/redo: snapshots of the whole scene (50 steps). The scene is saved in **IndexedDB** (`pocket-printer` / `kv`: `scene` + `img:<id>` PNG blobs), restored on load; unused images are removed at load.
 - Paste: "Paste picture" button where `navigator.clipboard.read` exists (untested in Bluefy) and normal paste events.
 - Tested in headless Chromium with simulated touch; **not yet tested on the iPhone/iPad or printed**.
+
+## v0.38: themes
+
+- 🎨 **Change the look** link (above Advanced) and a button in every header open `#themeSheet`, a grid of preview cards. Choice saved in `pp-theme`; Reset keeps `pp-theme`, `pp-prints` and `pp-pacc`.
+- Themes: **Paper** (`classic`, the original look), **Rosemary** (pink MP3-player skin: LCD clock, spectrum, marquee), **Pocket LCD** (monochrome handheld radio: segment clock, plasma visualiser canvas, an original pixel cat walking past), **void.exe** (Y2K goth homepage: chrome title, sparkles, print counter, taskbar), **Harry** (photo skin in the style of a band media-player skin, built on `theme-harry.jpg` and its yellow / cream / teal colours), **Dear OS** (pastel 98 desktop: icons, Welcome / System Status windows, date LCD, taskbar with pink marquee), **Paint 98** (sage paint program; the palette swatches set the accent colour, saved in `pp-pacc`), **Max Verstappen** (F1 TV graphics: LIVE bar, driver card #3, timing tower with the printer as "MXW" – IN PIT / battery, sector colours). No logos or brand marks are drawn.
+- How it works: base CSS reads variables (`--panel`, `--btn`, `--sec`, `--acc`, `--accfg`, `--input`, `--r`, `--rb`, `--font`, `--stage`, `--warn*`, slider `--tk*`/`--th*`). `body.t-<id>` sets them and dresses things up; `body.win` adds window title bars to every section from its `data-t` attribute (Advanced sections get it from their h2). `setTheme(id)` rebuilds `#thead` (header) and `#tbar` (taskbar for void / Dear OS). Live header bits use `data-l` keys refreshed every second by `themeLive()` (clock, connection, battery, print count `pp-prints`, incremented by `themePrinted()` after a successful print).
+- Web fonts from Google Fonts (VT323, Silkscreen, Pixelify Sans, Titillium Web, DM Serif Display); without internet the themes fall back to system fonts.
+- Checked in headless Chrome at iPhone size (no horizontal overflow, no script errors); **not yet seen in Bluefy**.
 
 ## Next steps (agreed plan)
 
