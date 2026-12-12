@@ -206,6 +206,7 @@ progress{width:100%;height:8px;margin-top:10px}
       <button type="button" id="tFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
   </div>
   <p class="hint" style="margin:4px 0 0">Select words and tap B, I or U. The box shows markers (**bold**, //italic//, __underlined__); the preview shows the formatting.</p>
+  <div id="textParts" class="warn hide"></div>
   <div class="kv" style="margin:8px 0 6px">Font</div>
   <div id="fontChips" class="chips"></div>
   <label style="margin-top:10px"><span>Size</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
@@ -356,8 +357,9 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.31';
+const VERSION = 'v0.32';
 const CHANGES = [
+  'Long texts are no longer cut off at 50 cm: they print in parts of up to 50 cm, with a cool-down pause between the parts',
   'The B / I / U buttons now sit right under the text box, so they stay reachable while the keyboard is open',
   'Bold, italic and underline for single words: select them and tap B, I or U. The text box shows markers (**bold**, //italic//, __underlined__), the preview shows the real formatting',
   'The printer now rests until its head has cooled down before every print, not only HD and posters (can be switched off under Advanced)',
@@ -1185,35 +1187,68 @@ function wireFormat(taId, pre) {
 }
 // Letters are drawn black and thresholded (crisp edges); emojis are drawn on a separate layer
 // in colour and dithered like a small photo, so they keep their shading instead of turning black.
-function buildText() {
-  if (!stripRich(txt.t).trim()) return null;
-  const o = { t: txt.t, font: txt.font, size: txt.size, bold: false, align: txt.align, wrap: W - 2 * TEXT_PAD };
-  const L = richLayout(o, W);
-  const h = Math.min(4000, L.h);
+// Long texts are split into parts of at most TEXT_PART_MAX dots (500 mm), at line breaks, and
+// printed one after another like poster tiles: with a pause and a head-temperature check between
+// parts. This also keeps each drawing canvas small enough for iOS.
+const TEXT_PART_MAX = 4000, TEXT_MAX_PARTS = 8;
+function buildTextPart(o, L) {
+  const h = L.h;
   const layer = transparent => {
     const c = document.createElement('canvas'); c.width = W; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true });
     if (!transparent) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); }
     x.fillStyle = '#000';
-    x.translate(W / 2, L.h / 2);
+    x.translate(W / 2, h / 2);
     return x;
   };
+  const free = x => { x.canvas.width = x.canvas.height = 0; };
   const tx = layer(false);
   richDraw(tx, o, L, 'letters');
-  const tg = grayOf(tx, W, h);
+  const tg = grayOf(tx, W, h); free(tx);
   let ink = new Uint8Array(W * h);
-  if (hasEmoji(txt.t)) {
+  if (L.lines.some(ln => ln.pieces.some(q => hasEmoji(q.s)))) {
     const ex = layer(true);   // emojis on a transparent layer: its alpha tells where the emojis are
     richDraw(ex, o, L, 'emoji');
     const alpha = ex.getImageData(0, 0, W, h).data;
     const ew = layer(false); ew.setTransform(1, 0, 0, 1, 0, 0); ew.drawImage(ex.canvas, 0, 0);   // emojis on white, for the grey image
-    const eg = grayOf(ew, W, h, BW_FILTERS[emo.filter] || BW_FILTERS.neutral);
+    free(ex);
+    const eg = grayOf(ew, W, h, BW_FILTERS[emo.filter] || BW_FILTERS.neutral); free(ew);
     ink = toneAndDither(eg, W, h, { style: emo.style, hd: false, method: 'atkinson', n: EMOJI_GAMMA, bright: emo.bright, contrast: emo.contrast, detail: emo.detail });
     // Keep ink only where an emoji is (styles like Negative would otherwise paint the background).
     for (let i = 0; i < ink.length; i++) if (alpha[i * 4 + 3] < 24) ink[i] = 0;
   }
   for (let i = 0; i < ink.length; i++) if (tg[i] < 128) ink[i] = 1;
-  return { ink, w: W, h, hd: false };
+  return ink;
+}
+// Letters are drawn black and thresholded (crisp edges); emojis are drawn on a separate layer
+// in colour and dithered like a small photo, so they keep their shading instead of turning black.
+function buildText() {
+  if (!stripRich(txt.t).trim()) { showTextParts(null); return null; }
+  const o = { t: txt.t, font: txt.font, size: txt.size, bold: false, align: txt.align, wrap: W - 2 * TEXT_PAD };
+  const L = richLayout(o, W);
+  const per = Math.max(1, Math.floor((TEXT_PART_MAX - 2 * L.pad) / L.lh));   // lines per part
+  const total = Math.ceil(L.lines.length / per), n = Math.min(total, TEXT_MAX_PARTS);
+  const parts = [];
+  for (let k = 0; k < n; k++) {
+    const lines = L.lines.slice(k * per, (k + 1) * per);
+    const sub = { ...L, lines, h: lines.length * L.lh + 2 * L.pad };
+    parts.push({ ink: buildTextPart(o, sub), h: sub.h, hd: false });
+  }
+  const info = { n, dropped: total > n, mm: Math.round(parts.reduce((a, q) => a + q.h, 0) / 8) };
+  showTextParts(info);
+  if (n === 1) return { ...parts[0], w: W };
+  const h = parts.reduce((a, q) => a + q.h, 0), ink = new Uint8Array(W * h);
+  let y = 0;
+  for (const q of parts) { ink.set(q.ink, y * W); y += q.h; }
+  return { ink, w: W, h, hd: false, tiles: parts, textParts: true };
+}
+function showTextParts(info) {
+  const box = $('textParts');
+  if (!info || info.n === 1) { box.classList.add('hide'); return; }
+  box.classList.remove('hide');
+  box.textContent = `This text is about ${Math.round(info.mm / 10)} cm long, so it prints as ${info.n} parts of up to 50 cm each. ` +
+    `Between the parts the printer pauses and waits until its head has cooled down.` +
+    (info.dropped ? ` Only the first ${TEXT_MAX_PARTS} parts fit – the rest of the text is left out.` : '');
 }
 $('fontChips').innerHTML = Object.entries(FONTS).map(([k, [name, stack]]) => `<button type="button" data-f="${k}" style='font-family:${stack}'>${name}</button>`).join('');
 function updateTextUI() {
@@ -1262,6 +1297,7 @@ function render() {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 80);
     ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Type some text' : mode === 'canvas' ? 'Add a photo or text' : 'Choose a photo', W / 2, 44);
     $('dims').textContent = '';
+    if (mode === 'text') $('btnPrint').textContent = 'Print';
     return;
   }
   const cw = current.w || W;
@@ -1280,7 +1316,7 @@ function render() {
       id.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
-  } else if (view === 'paper' && cw === W) {
+  } else if (view === 'paper' && cw === W && current.h <= TEXT_PART_MAX) {
     // Paper look: every dot drawn as a soft ellipse larger than its cell (taller along the feed),
     // dark grey ink on off-white paper, so neighbours merge like on the real print.
     // Stamped straight into pixels: one canvas path with 100k+ ellipses (a tall print) makes
@@ -1337,7 +1373,14 @@ function render() {
     }
     ctx.putImageData(id, 0, 0);
   }
-  if (current.tiles) {
+  if (current.textParts) {
+    // Where one part ends and the next begins: a dashed line across the strip.
+    ctx.strokeStyle = 'rgba(210,85,58,.8)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    let y = 0;
+    for (const q of current.tiles.slice(0, -1)) { y += q.h; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
+    ctx.setLineDash([]);
+    $('dims').textContent = `${current.tiles.length} parts · ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm in total`;
+  } else if (current.tiles) {
     // Outline every tile: the cut lines (puzzle) or the edge of each print inside its frame (window).
     ctx.strokeStyle = 'rgba(210,85,58,.7)'; ctx.lineWidth = Math.max(2, cw / 300);
     for (let r = 0; r < current.N; r++) for (let c = 0; c < current.N; c++)
@@ -1346,6 +1389,7 @@ function render() {
     $('dims').textContent = `Poster ${current.N}×${current.N} · ${current.tiles.length} prints · about ${Math.round(mmW / 10)} × ${Math.round(mmH / 10)} cm${current.G ? ' with frames' : ''}${current.hd ? ' · HD' : ''}`;
   } else
     $('dims').textContent = `Print size ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm${current.hd ? ' · HD' : ''}`;
+  if (mode === 'text') $('btnPrint').textContent = current.textParts ? `Print ${current.tiles.length} parts` : 'Print';
 }
 let rq = 0;
 const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
@@ -2188,7 +2232,7 @@ async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
     $('btnStop').classList.remove('hide');
     log(`Head is ${s.temp} °C – waiting until it cools to ${coolTo} °C…`);
     while (s.temp > coolTo) {
-      overlayMsg(`The printer is resting so ${label ? 'the next tile' : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round((performance.now() - t0w) / 1000)} s)`);
+      overlayMsg(`The printer is resting so ${label ? 'the next ' + label.split(' ')[0] : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round((performance.now() - t0w) / 1000)} s)`);
       for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
       if (cancelWait) { notify('Printing stopped.', 'info'); const e = new Error('cancelled while waiting for the head to cool'); e.userMsg = true; throw e; }
       s = await readStatus();
@@ -2284,37 +2328,37 @@ let jobIndex = 0, jobCount = 1, stopAfterTile = false;
 function overlayMsg(t) { $('overlayMsg').textContent = t; $('overlayMsg').classList.toggle('hide', !t); }
 $('btnStop').onclick = () => {
   cancelWait = true; stopAfterTile = true;
-  $('btnStop').disabled = true; $('btnStop').textContent = 'Stopping after this tile…';
+  $('btnStop').disabled = true; $('btnStop').textContent = `Stopping after this ${current && current.textParts ? 'part' : 'tile'}…`;
 };
 async function doPrint() {
   if (!current) { log('Nothing to print yet.'); notify('Choose a photo first.', 'info'); return; }
   const tiles = current.tiles || [current];
-  const poster = !!current.tiles;
+  const poster = !!current.tiles, unit = current.textParts ? 'part' : 'tile';
   setBusy(true);
   printPct = 0; jobIndex = 0; jobCount = tiles.length; stopAfterTile = false; cancelWait = false;
   $('btnStop').disabled = false;
-  $('btnStop').textContent = poster ? 'Stop after this tile' : 'Stop';
+  $('btnStop').textContent = poster ? `Stop after this ${unit}` : 'Stop';
   $('btnStop').classList.toggle('hide', !poster); // single prints: Stop only appears while resting (below)
   overlayMsg('');
   $('printingOverlay').classList.remove('hide');
   try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { wakeLock = null; }
   try {
     for (jobIndex = 0; jobIndex < tiles.length; jobIndex++) {
-      const label = poster ? `tile ${jobIndex + 1} of ${tiles.length}` : '';
-      $('overlayTitle').textContent = poster ? `Printing tile ${jobIndex + 1} of ${tiles.length}…` : 'Printing…';
+      const label = poster ? `${unit} ${jobIndex + 1} of ${tiles.length}` : '';
+      $('overlayTitle').textContent = poster ? `Printing ${unit} ${jobIndex + 1} of ${tiles.length}…` : 'Printing…';
       if (jobIndex > 0) {
-        if (stopAfterTile) { notify(`Stopped after ${jobIndex} of ${tiles.length} tiles.`, 'info'); return; }
+        if (stopAfterTile) { notify(`Stopped after ${jobIndex} of ${tiles.length} ${unit}s.`, 'info'); return; }
         // Short break between tiles, so the paper settles and the head can shed some heat.
-        overlayMsg('Short break before the next tile…');
+        overlayMsg(`Short break before the next ${unit}…`);
         await sleep(TILE_PAUSE_MS);
       }
       await printJob(tiles[jobIndex], { feed: jobIndex === tiles.length - 1 ? +$('feed').value || 0 : 0, cool: poster, label });
     }
-    notify(poster ? `All ${tiles.length} tiles printed ✓ Cut along the small marks.` : 'Printed ✓', 'ok');
+    notify(!poster ? 'Printed ✓' : unit === 'part' ? `All ${tiles.length} parts printed ✓` : `All ${tiles.length} tiles printed ✓ Cut along the small marks.`, 'ok');
   } catch (err) {
     log('Print failed:', err.message);
     if (!err.userMsg)
-      notify(`Printing failed${poster ? ` at tile ${jobIndex + 1}` : ''} – the printer may have disconnected. Connect it again and retry. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
+      notify(`Printing failed${poster ? ` at ${unit} ${jobIndex + 1}` : ''} – the printer may have disconnected. Connect it again and retry. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
   } finally {
     onBufferFull = null;
     setBusy(false);
