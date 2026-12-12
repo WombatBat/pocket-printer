@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.29** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.30** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -74,6 +74,7 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - v0.25: "Emoji look" box (only visible when the text contains an emoji) with style chips, brightness, contrast, sharpening and colour filter; own settings (`pp-emoji`), Reset button. Defaults reproduce the v0.24 look: Standard, brightness −40, contrast 60, sharpening 0, neutral filter, Atkinson, dot-gain 1.4. Tested with Noto emoji; Apple emoji may need retuning.
 - v0.26: Paper-look preview is stamped into pixels (ImageData) instead of one canvas path with an ellipse per dot. Tall prints (portrait, ~100k+ dots) made WebKit/Bluefy leave the whole preview blank while printing still worked. buildPhoto also frees its work canvas right away (iOS caps total canvas memory).
 - Text is always 1-bit and single (no poster).
+- v0.30: **rich text** in both the Text tab and canvas text. B / I / U buttons wrap the selection in markers `**bold**`, `//italic//`, `__underline__` (tap again on a wrapped selection to remove them; no selection inserts a pair). The textarea shows the markers; `parseRich` toggles styles at each marker (state carries across line breaks), `richLayout` word-wraps with every piece measured in its own font, `richDraw` draws runs (emoji split as before) and underlines (thickness size/14, under spaces too, included in the outline). Both `buildText` and canvas text use this engine. The old whole-text Bold switch is gone; saved bold text is migrated by wrapping it in `**`.
 
 ## v0.27: Canvas tab (free layout)
 

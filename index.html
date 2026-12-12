@@ -152,10 +152,15 @@ progress{width:100%;height:8px;margin-top:10px}
 
   <div id="cvPaneText" class="hide">
     <textarea id="cvTxt" rows="2" placeholder="Type text… an emoji on its own makes a sticker 🎄"></textarea>
+    <p class="hint" style="margin:2px 0 0">Select words and tap B, I or U below. They get markers: **bold**, //italic//, __underlined__.</p>
     <div id="cvFonts" class="chips" style="margin-top:8px"></div>
     <label style="margin-top:10px"><span>Size</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
     <div class="chips">
-      <button type="button" id="cvBold" style="font-weight:700">B</button>
+      <span class="chips fmt">
+      <button type="button" id="cvFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
+      <button type="button" id="cvFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
+      <button type="button" id="cvFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
+    </span>
       <span id="cvAlign" class="chips">
         <button type="button" data-a="left">Left</button>
         <button type="button" data-a="center">Centre</button>
@@ -195,11 +200,16 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <section id="textCtl" class="hide">
   <textarea id="txt" rows="4" placeholder="Type something… emojis work too 🎄"></textarea>
+  <p class="hint" style="margin:2px 0 0">Select words and tap B, I or U below. They get markers: **bold**, //italic//, __underlined__.</p>
   <div class="kv" style="margin:8px 0 6px">Font</div>
   <div id="fontChips" class="chips"></div>
   <label style="margin-top:10px"><span>Size</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
   <div class="chips">
-    <button type="button" id="boldChip" style="font-weight:700">B</button>
+    <span class="chips fmt">
+      <button type="button" id="tFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
+      <button type="button" id="tFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
+      <button type="button" id="tFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
+    </span>
     <span id="alignChips" class="chips">
       <button type="button" data-a="left">Left</button>
       <button type="button" data-a="center">Centre</button>
@@ -346,8 +356,9 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.29';
+const VERSION = 'v0.30';
 const CHANGES = [
+  'Bold, italic and underline for single words: select them and tap B, I or U. The text box shows markers (**bold**, //italic//, __underlined__), the preview shows the real formatting',
   'The printer now rests until its head has cooled down before every print, not only HD and posters (can be switched off under Advanced)',
   'Text on the canvas can have an outline in the opposite colour (white letters get a black edge and the other way round), with adjustable width',
   'New Canvas tab: put a photo, text, emojis and your own drawing together on one print',
@@ -1039,6 +1050,7 @@ const FONTS = {
 const txt = { t: '', font: 'sans', size: 40, bold: false, align: 'left' };
 try { Object.assign(txt, JSON.parse(localStorage.getItem('pp-text') || '{}')); } catch {}
 if (!FONTS[txt.font]) txt.font = 'sans';
+if (txt.bold) { if (txt.t.trim()) txt.t = '**' + txt.t + '**'; txt.bold = false; }   // v0.30: bold is now a marker
 const saveText = () => { try { localStorage.setItem('pp-text', JSON.stringify(txt)); } catch {} };
 const TEXT_PAD = 8;
 // Emoji look: its own settings (separate from photos). The defaults reproduce v0.24's tuned look:
@@ -1054,67 +1066,146 @@ const graphemes = s => graphemeSeg ? Array.from(graphemeSeg.segment(s), x => x.s
 const hasEmoji = s => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(s);
 const isEmoji = g => /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(g);
 
-// Greedy word wrap: words move to the next line as a whole; a word wider than a full line is
-// split between characters and continues on the next line. Typed line breaks are kept.
-function wrapText(text, maxW, wid) {
+// ---------- rich text: **bold**, //italic//, __underline__ ----------
+// The text box shows the markers; layout, preview and print use the formatting. Each marker
+// switches its style on or off, also across line breaks; an unclosed one runs to the end.
+const RICH_MARK = { '**': 'b', '//': 'i', '__': 'u' };
+const stripRich = t => (t || '').replace(/\*\*|\/\/|__/g, '');
+function parseRich(text) {
+  const st = { b: false, i: false, u: false }, paras = [];
+  for (const para of (text || '').split('\n')) {
+    const segs = [];
+    for (const part of para.split(/(\*\*|\/\/|__)/)) {
+      if (RICH_MARK[part]) { st[RICH_MARK[part]] = !st[RICH_MARK[part]]; continue; }
+      if (part) segs.push({ s: part, ...st });
+    }
+    paras.push(segs);
+  }
+  return paras;
+}
+const richMeas = document.createElement('canvas').getContext('2d');
+const richW = (s, f) => { richMeas.font = f; return richMeas.measureText(s).width; };
+// o: { t, font, size, bold (whole text), align, wrap (line width in dots), ol (outline) }.
+// fixedW: the box is that wide with TEXT_PAD margins (Text tab); otherwise it hugs the text (canvas).
+// Greedy word wrap as before, but a word can mix styles and every piece is measured in its own font.
+function richLayout(o, fixedW) {
+  const fam = FONTS[o.font][1];
+  const fontOf = p => `${p.i ? 'italic ' : ''}${p.b || o.bold ? '700' : '400'} ${o.size}px ${fam}`;
   const lines = [];
-  for (const para of text.split('\n')) {
-    let line = '';
-    for (const word of para.split(/ +/)) {
-      const cand = line ? line + ' ' + word : word;
-      if (wid(cand) <= maxW) { line = cand; continue; }
-      if (line) lines.push(line);
-      line = '';
-      if (wid(word) <= maxW) { line = word; continue; }
-      for (const g of graphemes(word)) {
-        if (line && wid(line + g) > maxW) { lines.push(line); line = g; }
-        else line += g;
+  for (const segs of parseRich(o.t)) {
+    const atoms = [];
+    let word = [];
+    const endWord = () => { if (word.length) atoms.push({ word, w: word.reduce((a, q) => a + q.w, 0) }); word = []; };
+    for (const sg of segs) {
+      const f = fontOf(sg);
+      for (const tok of sg.s.split(/( +)/)) {
+        if (!tok) continue;
+        if (tok[0] === ' ') { endWord(); atoms.push({ space: { s: tok, f, u: sg.u, w: richW(tok, f) } }); }
+        else word.push({ s: tok, f, u: sg.u, w: richW(tok, f) });
       }
     }
-    lines.push(line);
+    endWord();
+    let line = [], lw = 0, gap = null;
+    const push = () => { lines.push({ pieces: line, w: lw }); line = []; lw = 0; gap = null; };
+    for (const a of atoms) {
+      if (a.space) { if (line.length) gap = a.space; continue; }
+      const add = (gap ? gap.w : 0) + a.w;
+      if (line.length && lw + add <= o.wrap) { if (gap) line.push(gap); line.push(...a.word); lw += add; gap = null; continue; }
+      if (line.length) push();
+      gap = null;
+      if (a.w <= o.wrap) { line.push(...a.word); lw = a.w; continue; }
+      for (const q of a.word) for (const g of graphemes(q.s)) {   // a word wider than a line: split between characters
+        const gw = richW(g, q.f);
+        if (line.length && lw + gw > o.wrap) push();
+        line.push({ s: g, f: q.f, u: q.u, w: gw }); lw += gw;
+      }
+    }
+    push();
   }
-  return lines;
+  const lh = Math.round(o.size * 1.25);
+  const pad = fixedW ? TEXT_PAD : Math.round(o.size * 0.12) + 2 + (o.ol || 0);
+  const w = fixedW || (stripRich(o.t).trim() ? Math.max(o.size * 0.5, ...lines.map(l => l.w)) : o.size * 3) + 2 * pad;
+  return { lines, lh, pad, w, h: lines.length * lh + 2 * pad };
+}
+// Draws the text centred on (0,0). part: 'all', 'letters' (incl. underlines) or 'emoji'.
+// how: 'fill', 'stroke' (outlines) or 'both'.
+function richDraw(ctx, o, L, part, how = 'fill') {
+  ctx.textBaseline = 'middle';
+  const ut = Math.max(1, Math.round(o.size / 14));
+  const fillS = how !== 'stroke', strokeS = how !== 'fill';
+  L.lines.forEach((ln, i) => {
+    const y = -L.h / 2 + L.pad + i * L.lh + L.lh / 2;
+    let x = o.align === 'center' ? -ln.w / 2 : o.align === 'right' ? L.w / 2 - L.pad - ln.w : -L.w / 2 + L.pad;
+    for (const q of ln.pieces) {
+      ctx.font = q.f;
+      if (q.u && part !== 'emoji') {
+        const uy = y + o.size * 0.42;
+        if (strokeS) ctx.strokeRect(x, uy, q.w, ut);
+        if (fillS) ctx.fillRect(x, uy, q.w, ut);
+      }
+      let run = '', re = false, rx = x;
+      const flush = () => {
+        if (!run) return;
+        if (part === 'all' || (part === 'emoji') === re) { if (strokeS) ctx.strokeText(run, rx, y); if (fillS) ctx.fillText(run, rx, y); }
+        rx += ctx.measureText(run).width; run = '';
+      };
+      for (const g of graphemes(q.s)) { const e = isEmoji(g); if (run && e !== re) flush(); re = e; run += g; }
+      flush();
+      x += q.w;
+    }
+  });
+}
+// B / I / U buttons: wrap the selection in markers, or remove them if it is already wrapped.
+// With nothing selected, a pair is inserted and the cursor placed between them.
+function toggleMarker(ta, m) {
+  const sel = ta._sel && document.activeElement !== ta ? ta._sel : [ta.selectionStart, ta.selectionEnd];
+  let [a, b] = sel, v = ta.value;
+  const n = m.length;
+  if (v.slice(a - n, a) === m && v.slice(b, b + n) === m) { v = v.slice(0, a - n) + v.slice(a, b) + v.slice(b + n); a -= n; b -= n; }
+  else if (b - a >= 2 * n && v.slice(a, a + n) === m && v.slice(b - n, b) === m) { v = v.slice(0, a) + v.slice(a + n, b - n) + v.slice(b); b -= 2 * n; }
+  else { v = v.slice(0, a) + m + v.slice(a, b) + m + v.slice(b); a += n; b += n; }
+  ta.value = v;
+  ta.focus();
+  ta.setSelectionRange(a, b);
+  ta.dispatchEvent(new Event('input'));
+}
+function wireFormat(taId, pre) {
+  const ta = $(taId);
+  const keep = () => { ta._sel = [ta.selectionStart, ta.selectionEnd]; };
+  for (const ev of ['select', 'keyup', 'pointerup', 'blur', 'input']) ta.addEventListener(ev, keep);
+  document.addEventListener('selectionchange', () => { if (document.activeElement === ta) keep(); });
+  for (const k of ['B', 'I', 'U']) {
+    const bt = $(pre + 'Fmt' + k);
+    // Keep the focus (and the iOS keyboard and selection) in the text box when a button is tapped.
+    bt.addEventListener('pointerdown', e => e.preventDefault());
+    bt.addEventListener('mousedown', e => e.preventDefault());
+    bt.onclick = () => toggleMarker(ta, bt.dataset.m);
+  }
 }
 // Letters are drawn black and thresholded (crisp edges); emojis are drawn on a separate layer
 // in colour and dithered like a small photo, so they keep their shading instead of turning black.
 function buildText() {
-  if (!txt.t.trim()) return null;
-  const size = txt.size, lh = Math.round(size * 1.25);
-  const font = `${txt.bold ? '700' : '400'} ${size}px ${FONTS[txt.font][1]}`;
-  const meas = document.createElement('canvas').getContext('2d');
-  meas.font = font;
-  const wid = s => meas.measureText(s).width;
-  const lines = wrapText(txt.t, W - 2 * TEXT_PAD, wid);
-  const h = Math.min(4000, 2 * TEXT_PAD + lines.length * lh);
-  const layer = () => {
+  if (!stripRich(txt.t).trim()) return null;
+  const o = { t: txt.t, font: txt.font, size: txt.size, bold: false, align: txt.align, wrap: W - 2 * TEXT_PAD };
+  const L = richLayout(o, W);
+  const h = Math.min(4000, L.h);
+  const layer = transparent => {
     const c = document.createElement('canvas'); c.width = W; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true });
     if (!transparent) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); }
-    x.font = font; x.textBaseline = 'middle'; x.fillStyle = '#000';
+    x.fillStyle = '#000';
+    x.translate(W / 2, L.h / 2);
     return x;
   };
-  let transparent = false;
-  const tx = layer();
-  transparent = true;
-  const ex = layer();   // emojis on a transparent layer: its alpha tells where the emojis are
-  lines.forEach((line, i) => {
-    const lw = wid(line), y = TEXT_PAD + i * lh + lh / 2;
-    let x = txt.align === 'center' ? (W - lw) / 2 : txt.align === 'right' ? W - TEXT_PAD - lw : TEXT_PAD;
-    // Walk the line in runs of plain text / emoji, each drawn on its own layer.
-    let run = '', runEmoji = false;
-    const flush = () => { if (!run) return; (runEmoji ? ex : tx).fillText(run, x, y); x += wid(run); run = ''; };
-    for (const g of graphemes(line)) {
-      const e = isEmoji(g);
-      if (run && e !== runEmoji) flush();
-      runEmoji = e; run += g;
-    }
-    flush();
-  });
+  const tx = layer(false);
+  richDraw(tx, o, L, 'letters');
   const tg = grayOf(tx, W, h);
   let ink = new Uint8Array(W * h);
   if (hasEmoji(txt.t)) {
+    const ex = layer(true);   // emojis on a transparent layer: its alpha tells where the emojis are
+    richDraw(ex, o, L, 'emoji');
     const alpha = ex.getImageData(0, 0, W, h).data;
-    const ew = layer(); ew.drawImage(ex.canvas, 0, 0);          // emojis on white, for the grey image
+    const ew = layer(false); ew.setTransform(1, 0, 0, 1, 0, 0); ew.drawImage(ex.canvas, 0, 0);   // emojis on white, for the grey image
     const eg = grayOf(ew, W, h, BW_FILTERS[emo.filter] || BW_FILTERS.neutral);
     ink = toneAndDither(eg, W, h, { style: emo.style, hd: false, method: 'atkinson', n: EMOJI_GAMMA, bright: emo.bright, contrast: emo.contrast, detail: emo.detail });
     // Keep ink only where an emoji is (styles like Negative would otherwise paint the background).
@@ -1128,7 +1219,6 @@ function updateTextUI() {
   $('txt').value = txt.t;
   for (const bt of $('fontChips').children) bt.classList.toggle('on', bt.dataset.f === txt.font);
   for (const bt of $('alignChips').children) bt.classList.toggle('on', bt.dataset.a === txt.align);
-  $('boldChip').classList.toggle('on', txt.bold);
   $('tsize').value = txt.size;
   $('tsizeV').textContent = `${(txt.size / 8).toFixed(1)} mm`;
 }
@@ -1153,7 +1243,7 @@ $('eReset').onclick = () => { Object.assign(emo, EMOJI_DEFAULTS); saveEmoji(); u
 updateEmojiUI();
 $('fontChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.font = bt.dataset.f; saveText(); updateTextUI(); render(); };
 $('alignChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.align = bt.dataset.a; saveText(); updateTextUI(); render(); };
-$('boldChip').onclick = () => { txt.bold = !txt.bold; saveText(); updateTextUI(); render(); };
+wireFormat('txt', 't');
 $('tsize').oninput = () => { txt.size = +$('tsize').value; saveText(); updateTextUI(); renderSoon(); };
 $('tabPhoto').onclick = () => setMode('photo');
 $('tabText').onclick = () => setMode('text');
@@ -1466,28 +1556,8 @@ function cvFit() {
 }
 
 // ----- text -----
-const cvMeas = document.createElement('canvas').getContext('2d');
-function cvTextLayout(o) {
-  const font = `${o.bold ? '700' : '400'} ${o.size}px ${FONTS[o.font][1]}`;
-  const wid = s => { cvMeas.font = font; return cvMeas.measureText(s).width; };
-  const lines = wrapText(o.t || '', o.wrap, wid);
-  const lh = Math.round(o.size * 1.25), pad = Math.round(o.size * 0.12) + 2 + (o.ol || 0);
-  const widths = lines.map(wid);
-  const w = (o.t.trim() ? Math.max(o.size * 0.5, ...widths) : o.size * 3) + 2 * pad, h = lines.length * lh + 2 * pad;
-  return { font, lines, widths, lh, pad, w, h, wid };
-}
-// Draws the text centred on (0,0). part: 'all', 'letters' or 'emoji'. paint lets the live view outline white text.
-function cvDrawText(ctx, o, L, part, paint = (s, x, y) => ctx.fillText(s, x, y)) {
-  ctx.font = L.font; ctx.textBaseline = 'middle';
-  L.lines.forEach((line, i) => {
-    const y = -L.h / 2 + L.pad + i * L.lh + L.lh / 2;
-    let x = o.align === 'center' ? -L.widths[i] / 2 : o.align === 'right' ? L.w / 2 - L.pad - L.widths[i] : -L.w / 2 + L.pad;
-    let run = '', re = false;
-    const flush = () => { if (!run) return; if (part === 'all' || (part === 'emoji') === re) paint(run, x, y); x += L.wid(run); run = ''; };
-    for (const g of graphemes(line)) { const e = isEmoji(g); if (run && e !== re) flush(); re = e; run += g; }
-    flush();
-  });
-}
+const cvTextLayout = o => richLayout(o);
+const cvDrawText = richDraw;
 function cvAddText() {
   const o = { type: 'text', id: cvNextId++, t: '', font: txt.font, size: 48, wrap: W - 16, bold: false, align: 'center', c: 0, ol: 0, x: W / 2, y: cvH / 2, r: 0, emo: { ...emo } };
   cvObjs.push(o);
@@ -1598,7 +1668,7 @@ function cvRaster(o) {
     if (o.ol) {                          // outline: the letters widened by o.ol dots, in the opposite colour
       const ox = mk(); ox.fillStyle = ox.strokeStyle = '#000'; ox.lineWidth = 2 * o.ol; ox.lineJoin = 'round';
       ox.translate(o.x, o.y); ox.rotate(o.r);
-      cvDrawText(ox, o, L, 'letters', (t, a, b) => { ox.strokeText(t, a, b); ox.fillText(t, a, b); });
+      cvDrawText(ox, o, L, 'letters', 'both');
       const oa = read(ox);
       for (let i = 0; i < n; i++) if (oa[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = o.c ? 1 : 0; }
     }
@@ -1664,8 +1734,8 @@ function cvDrawLive(x, o) {
     if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
     else {
       const L = cvTextLayout(o);
-      if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
-      else if (o.c) { x.strokeStyle = '#999'; x.lineWidth = Math.max(1, o.size / 16); x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
+      if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', 'stroke'); }
+      else if (o.c) { x.strokeStyle = '#999'; x.lineWidth = Math.max(1, o.size / 16); x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', 'stroke'); }
       x.fillStyle = o.c ? '#fff' : '#1e1e1e';
       cvDrawText(x, o, L, 'all');
     }
@@ -1706,7 +1776,7 @@ function cvDraw() {
     x.save(); x.translate(o.x, o.y); x.rotate(o.r);
     x.setLineDash([5 * px, 4 * px]); x.strokeStyle = '#d2553a'; x.lineWidth = 1.5 * px;
     x.strokeRect(-w / 2, -h / 2, w, h); x.setLineDash([]);
-    if (o.type === 'text' && !o.t.trim()) {
+    if (o.type === 'text' && !stripRich(o.t).trim()) {
       x.fillStyle = '#b0a99d'; x.font = `${Math.min(o.size, 40)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillText('Type text', 0, 0);
     }
@@ -1824,7 +1894,7 @@ ed.addEventListener('contextmenu', e => e.preventDefault());
 // ----- selection, tools, panels -----
 function cvSelect(o) {
   const prev = cvSel;
-  if (prev && prev !== o && prev.type === 'text' && !prev.t.trim()) {   // an empty text box disappears
+  if (prev && prev !== o && prev.type === 'text' && !stripRich(prev.t).trim()) {   // an empty text box disappears
     cvObjs = cvObjs.filter(q => q !== prev);
   }
   cvSel = o;
@@ -1866,7 +1936,6 @@ function cvPanel() {
     $('cvOutline').classList.toggle('on', !!s.ol); $('cvOlRow').classList.toggle('hide', !s.ol);
     $('cvOutline').textContent = s.ol ? `Outline (${s.c ? 'black' : 'white'})` : 'Outline';
     $('cvOlW').value = s.ol || cvOlLast; $('cvOlWV').textContent = `${s.ol || cvOlLast} dots`;
-    $('cvBold').classList.toggle('on', s.bold);
     $('cvSize').value = s.size; $('cvSizeV').textContent = `${(s.size / 8).toFixed(1)} mm`;
     $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
     cvOn('cvEStyle', 'k', s.emo.style);
@@ -1948,7 +2017,7 @@ $('cvOlW').oninput = () => {
   $('cvOlWV').textContent = `${s.ol} dots`; cvEdited();
 };
 $('cvTColor').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.c = +bt.dataset.c; cvPanel(); cvEdited(); };
-$('cvBold').onclick = () => { const s = cvSel; if (!s) return; s.bold = !s.bold; cvPanel(); cvEdited(); };
+wireFormat('cvTxt', 'cv');
 $('cvSize').oninput = () => {
   const s = cvSel; if (!s) return;
   cvScaleFrom(s, cvBase(s), +$('cvSize').value / s.size);
@@ -2071,7 +2140,8 @@ async function cvLoadSaved() {
       if (b) cvImgs.set(o.imgId, await cvLoadImage(b));
     }
     sc.objs = sc.objs.filter(o => o.type !== 'photo' || cvImgs.has(o.imgId));
-    sc.objs = sc.objs.filter(o => o.type !== 'text' || o.t.trim());
+    sc.objs = sc.objs.filter(o => o.type !== 'text' || stripRich(o.t).trim());
+    for (const o of sc.objs) if (o.type === 'text' && o.bold) { o.t = '**' + o.t + '**'; o.bold = false; }   // v0.30: bold is now a marker
     cvNextId = Math.max(0, ...sc.objs.map(o => o.id)) + 1;
     cvSaved = sc; cvUndoStack = []; cvRedoStack = [];
     cvRestore(sc);
