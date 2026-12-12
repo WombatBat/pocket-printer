@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.26** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.27** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -75,11 +75,24 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - v0.26: Paper-look preview is stamped into pixels (ImageData) instead of one canvas path with an ellipse per dot. Tall prints (portrait, ~100k+ dots) made WebKit/Bluefy leave the whole preview blank while printing still worked. buildPhoto also frees its work canvas right away (iOS caps total canvas memory).
 - Text is always 1-bit and single (no poster).
 
+## v0.27: Canvas tab (free layout)
+
+- Third tab **Canvas**: a scene of objects in print dots: `photo` (background or sticker), `text` (also emoji stickers: a text box holding only an emoji) and `stroke` (pen lines, black or white). Always 1-bit, single print.
+- Editor (`#ed`) shows the print area plus a **64-dot margin** (`CVB`) around it; objects can hang over the edge, the margin part is drawn faintly and doesn't print. Object centres are kept inside the margin. "Edit / Paper preview" toggle under it (preview = the usual `#preview` render).
+- **Per-object look:** every photo has its own style/brightness/contrast/sharpening/filter (`o.look`), every text its own emoji look (`o.emo`). The panel under the editor follows the selection (photo / text / pen / nothing = canvas size). New pictures start from the last-used look (`pp-clook`).
+- **Ink:** each object is rasterised on its own (`cvRaster`, after its transform, so dots stay on the print grid), dithered with its own look via `toneAndDither`, cached by a key of its settings (`cvKey`), then stacked in z-order (`cvComposite`). Coverage masks: photos alpha ≥ 128 (transparent PNGs stay see-through), letters/lines ≥ 128, emojis ≥ 64. White text/lines paint white.
+- **Gestures** (Pointer Events, `touch-action:none`): one finger drags, two fingers pinch-resize + rotate the selected object (even if the fingers aren't on it), orange corner handle = turn + resize, black corner = delete. Rotation snaps to 90° within 4°. The background photo must be tapped once before it can be dragged. While moving, the rest is shown as ink and the moving object live (grey); the print is recomputed on release.
+- Imported pictures are scaled to ≤ 900 px. The first non-transparent picture becomes the background (`fill`), others are stickers (60% width). Canvas size: Match photo (height from the background photo's aspect), Square, 3:4, 2:3, Long strip. "Fill canvas" and "↻ 90°" for photos.
+- Text: size 8–600 dots (pinch and slider both change the font size; the wrap width scales with it), fonts, bold, alignment, black/white.
+- Undo/redo: snapshots of the whole scene (50 steps). The scene is saved in **IndexedDB** (`pocket-printer` / `kv`: `scene` + `img:<id>` PNG blobs), restored on load; unused images are removed at load.
+- Paste: "Paste picture" button where `navigator.clipboard.read` exists (untested in Bluefy) and normal paste events.
+- Tested in headless Chromium with simulated touch; **not yet tested on the iPhone/iPad or printed**.
+
 ## Next steps (agreed plan)
 
 1. Print-check the new 1-bit styles.
 2. Crop and zoom.
-3. Text, frames and photo-booth strips (personal touches for the sister).
+3. Text, frames and photo-booth strips (personal touches for the sister). Canvas tab done in v0.27; test it on iOS (gestures, Apple emoji look, paste in Bluefy, transparent PNGs from Photos).
 4. A simple interface for the sister, with the technical settings in a hidden developer menu.
 5. Home-screen install and automatic reconnection to the printer.
 

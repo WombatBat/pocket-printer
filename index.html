@@ -49,6 +49,12 @@ progress{width:100%;height:8px;margin-top:10px}
 #toast.ok{background:#dff1e5;color:var(--ok)}
 #toast.info{background:#eee9e1;color:var(--fg)}
 .full{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+#ed{display:block;margin:0 auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:6px}
+#canvasCtl label{margin:4px 0}
+#canvasCtl select{flex:1;min-width:0}
+.tools{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
+.tools button{padding:9px 4px;font-size:14px}
+.sub{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .warn{background:#fff4d6;border:1px solid #f0d78c;border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0}
 </style>
 </head>
@@ -76,7 +82,12 @@ progress{width:100%;height:8px;margin-top:10px}
 </section>
 
 <div id="stage">
+  <canvas id="ed" class="hide"></canvas>
   <canvas id="preview" width="384" height="80"></canvas>
+  <div id="edBar" class="tabs hide" style="margin:6px auto 0;max-width:320px">
+    <button id="cvEdit" style="padding:6px">Edit</button>
+    <button id="cvPrev" class="sec" style="padding:6px">Paper preview</button>
+  </div>
   <p id="dims" class="hint"></p>
 </div>
 
@@ -85,7 +96,100 @@ progress{width:100%;height:8px;margin-top:10px}
 <div id="kindTabs" class="tabs">
   <button id="tabPhoto">Photo</button>
   <button id="tabText" class="sec">Text</button>
+  <button id="tabCanvas" class="sec">Canvas</button>
 </div>
+
+<section id="canvasCtl" class="hide">
+  <div class="tools">
+    <button id="cvMove" title="Move">✋</button>
+    <button id="cvPen" class="sec" title="Draw">✏️</button>
+    <button id="cvAddPhoto" class="sec" title="Add photo">+🖼</button>
+    <button id="cvAddText" class="sec" title="Add text">+Aa</button>
+    <button id="cvUndo" class="sec" title="Undo">↶</button>
+    <button id="cvRedo" class="sec" title="Redo">↷</button>
+  </div>
+  <input id="cvFile" type="file" accept="image/*" class="hide">
+
+  <div id="cvPaneCanvas">
+    <div class="kv" style="margin:0 0 6px">Canvas size</div>
+    <div id="cvSizeChips" class="chips"></div>
+    <p class="hint">Add a photo or text. Drag to move, pinch with two fingers to resize and rotate. Things can hang over the edge – only the white area prints. Tap the background photo once before moving it.</p>
+    <div class="row" style="margin-top:10px">
+      <button id="cvPaste" class="sec">Paste picture</button>
+      <button id="cvClear" class="sec">Clear canvas</button>
+    </div>
+  </div>
+
+  <div id="cvPanePen" class="hide">
+    <div class="chips" id="cvPenColor">
+      <button type="button" data-c="0">Black</button>
+      <button type="button" data-c="1">White</button>
+    </div>
+    <label><span>Width</span><input id="cvPenW" type="range" min="1" max="40" step="1"><span id="cvPenWV" class="val"></span></label>
+    <p class="hint">Draw with one finger. White draws over photos. Undo (↶) removes the last line.</p>
+  </div>
+
+  <div id="cvPanePhoto" class="hide">
+    <div class="kv" style="margin:0 0 6px">Style of this picture</div>
+    <div id="cvPStyle" class="chips"></div>
+    <p id="cvPHint" class="hint"></p>
+    <label><span>Brightness</span><input id="cvPBright" type="range" min="-100" max="100"><span id="cvPBrightV" class="val"></span></label>
+    <label><span>Contrast</span><input id="cvPContrast" type="range" min="-100" max="100"><span id="cvPContrastV" class="val"></span></label>
+    <label><span>Sharpening</span><input id="cvPDetail" type="range" min="0" max="2" step="0.1"><span id="cvPDetailV" class="val"></span></label>
+    <label><span>Colour filter</span>
+      <select id="cvPFilter">
+        <option value="neutral">Neutral</option>
+        <option value="orange">Orange (darker sky, lighter skin)</option>
+        <option value="red">Red (dramatic sky)</option>
+        <option value="green">Green (foliage)</option>
+      </select>
+    </label>
+    <div class="row" style="margin-top:8px">
+      <button id="cvFill" class="sec">Fill canvas</button>
+      <button id="cvRot90" class="sec">↻ 90°</button>
+    </div>
+  </div>
+
+  <div id="cvPaneText" class="hide">
+    <textarea id="cvTxt" rows="2" placeholder="Type text… an emoji on its own makes a sticker 🎄"></textarea>
+    <div id="cvFonts" class="chips" style="margin-top:8px"></div>
+    <label style="margin-top:10px"><span>Size</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
+    <div class="chips">
+      <button type="button" id="cvBold" style="font-weight:700">B</button>
+      <span id="cvAlign" class="chips">
+        <button type="button" data-a="left">Left</button>
+        <button type="button" data-a="center">Centre</button>
+        <button type="button" data-a="right">Right</button>
+      </span>
+      <span id="cvTColor" class="chips">
+        <button type="button" data-c="0">Black</button>
+        <button type="button" data-c="1">White</button>
+      </span>
+    </div>
+    <div id="cvEmoBox" class="sub hide">
+      <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="cvEReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
+      <div id="cvEStyle" class="chips" style="margin-top:6px"></div>
+      <label><span>Brightness</span><input id="cvEBright" type="range" min="-100" max="100"><span id="cvEBrightV" class="val"></span></label>
+      <label><span>Contrast</span><input id="cvEContrast" type="range" min="-100" max="100"><span id="cvEContrastV" class="val"></span></label>
+      <label><span>Sharpening</span><input id="cvEDetail" type="range" min="0" max="2" step="0.1"><span id="cvEDetailV" class="val"></span></label>
+      <label><span>Colour filter</span>
+        <select id="cvEFilter">
+          <option value="neutral">Neutral</option>
+          <option value="orange">Orange (lighter reds &amp; skin)</option>
+          <option value="red">Red (lightest reds)</option>
+          <option value="green">Green (lighter greens)</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div id="cvObjRow" class="row sub hide">
+    <button id="cvFwd" class="sec">Forward</button>
+    <button id="cvBack" class="sec">Back</button>
+    <button id="cvDup" class="sec">Copy</button>
+    <button id="cvDel" class="sec">Delete</button>
+  </div>
+</section>
 
 <section id="textCtl" class="hide">
   <textarea id="txt" rows="4" placeholder="Type something… emojis work too 🎄"></textarea>
@@ -240,9 +344,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.26';
+const VERSION = 'v0.27';
 const CHANGES = [
-  'Fixed: upright (portrait) photos sometimes showed a blank preview even though they printed fine'
+  'New Canvas tab: put a photo, text, emojis and your own drawing together on one print',
+  'Drag to move; pinch with two fingers (or use the orange corner) to resize and turn. Things can hang over the edge',
+  'Add more pictures as stickers – pictures with a transparent background stay see-through',
+  'Each picture and text has its own look. The canvas is kept on this device, with undo and redo'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -1047,14 +1154,15 @@ updateTextUI();
 
 // ---------- preview ----------
 function render() {
-  current = mode === 'test' ? (pmode === 'hd' ? buildHdTestSheet() : buildTestSheet())
+  if (mode === 'canvas') { cvRenderInk(); if (cvView === 'edit') return; }
+  else current = mode === 'test' ? (pmode === 'hd' ? buildHdTestSheet() : buildTestSheet())
     : mode === 'text' ? buildText()
     : (photo ? buildPhoto() : null);
   const cv = $('preview'), ctx = cv.getContext('2d');
   if (!current) {
     cv.width = W; cv.height = 80;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 80);
-    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Type some text' : 'Choose a photo', W / 2, 44);
+    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Type some text' : mode === 'canvas' ? 'Add a photo or text' : 'Choose a photo', W / 2, 44);
     $('dims').textContent = '';
     return;
   }
@@ -1151,6 +1259,10 @@ function setMode(m) {
   $('kindTabs').classList.toggle('hide', m === 'test');
   $('tabPhoto').classList.toggle('sec', m !== 'photo');
   $('tabText').classList.toggle('sec', m !== 'text');
+  $('canvasCtl').classList.toggle('hide', m !== 'canvas');
+  $('tabCanvas').classList.toggle('sec', m !== 'canvas');
+  cvShowView();
+  if (m === 'canvas') { if (cvView === 'edit') cvLayout(); cvPanel(); }
   $('testNote').classList.toggle('hide', m !== 'test');
   updateLayoutUI();
   $('btnTest').textContent = m === 'test' ? 'Back to photo' : 'Show test sheet';
@@ -1265,6 +1377,682 @@ $('gapChips').onclick = e => {
   updateLayoutUI(); render();
 };
 updateLayoutUI();
+
+// ---------- canvas (free layout: photos, text/emoji, drawing) ----------
+// A scene of objects in print dots (origin = top left of the print area, 384 wide, cvH tall).
+// Objects may hang over the edge: the editor shows a margin of CVB dots around the print area,
+// and only the part inside it prints. Each object is turned into ink on its own (photos and emojis
+// dithered with their own look, letters and lines thresholded), cached, then stacked in order.
+const CVB = 64;                       // editing margin around the print area, dots
+const CVQ = Math.PI / 2;
+const PHOTO_MAX = 900;                // imported pictures are scaled down to this longest side
+const CV_SIZES = { match: ['Match photo', 0], square: ['Square', 384], p34: ['3:4', 512], p23: ['2:3', 576], strip: ['Long strip', 1152] };
+const CV_LOOK_DEFAULT = { style: 'standard', bright: 0, contrast: 0, detail: 0.6, filter: 'orange' };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let cvObjs = [], cvH = 384, cvSizeMode = 'match', cvSel = null, cvTool = 'move', cvView = 'edit';
+let cvNextId = 1, cvInkValid = false, cvLive = null;
+const cvPen = { w: 4, c: 0 };
+try { Object.assign(cvPen, JSON.parse(localStorage.getItem('pp-cpen') || '{}')); } catch {}
+const cvLook = { ...CV_LOOK_DEFAULT };   // look for the next picture: the last one used
+try { Object.assign(cvLook, JSON.parse(localStorage.getItem('pp-clook') || '{}')); } catch {}
+if (!STYLES[cvLook.style]) cvLook.style = 'standard';
+const cvImgs = new Map();             // imgId → { img: colour canvas (alpha kept), gray: canvas for the live view }
+const cvInkC = document.createElement('canvas'), cvRestC = document.createElement('canvas');
+const ed = $('ed'), edx = ed.getContext('2d');
+let edK = 1;                          // CSS pixels per dot
+
+// ----- pictures -----
+async function cvLoadImage(blob) {
+  const im = new Image();
+  im.src = URL.createObjectURL(blob);
+  try { await im.decode(); } finally { setTimeout(() => URL.revokeObjectURL(im.src), 0); }
+  const sw = im.naturalWidth, sh = im.naturalHeight;
+  const k = Math.min(1, PHOTO_MAX / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
+  const img = document.createElement('canvas'); img.width = w; img.height = h;
+  const ix = img.getContext('2d', { willReadFrequently: true });
+  ix.imageSmoothingQuality = 'high';
+  ix.drawImage(im, 0, 0, w, h);
+  const d = ix.getImageData(0, 0, w, h);
+  let alpha = false;
+  for (let i = 0; i < d.data.length; i += 4) {
+    if (d.data[i + 3] < 250) alpha = true;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 0.299 * d.data[i] + 0.587 * d.data[i + 1] + 0.114 * d.data[i + 2];
+  }
+  const gray = document.createElement('canvas'); gray.width = w; gray.height = h;
+  gray.getContext('2d').putImageData(d, 0, 0);
+  return { img, gray, alpha, sw, sh };
+}
+async function cvAddPhotoBlob(blob) {
+  let r;
+  try { r = await cvLoadImage(blob); }
+  catch { log('Could not read that image.'); notify('That file couldn\'t be opened as a picture. Try another one.', 'bad'); return; }
+  const imgId = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  cvImgs.set(imgId, r);
+  idbPutImg(imgId, r.img);
+  const o = { type: 'photo', id: cvNextId++, imgId, iw: r.img.width, ih: r.img.height, x: W / 2, y: cvH / 2, s: 1, r: 0, look: { ...cvLook } };
+  // The first non-transparent picture becomes the background; everything else is a sticker.
+  if (!r.alpha && !cvObjs.some(q => q.type === 'photo')) { o.fill = true; cvObjs.unshift(o); cvFit(); cvLayout(); }
+  else { o.s = Math.min(W, cvH) * 0.6 / Math.max(o.iw, o.ih); cvObjs.push(o); }
+  log(`Canvas: picture added, ${r.sw}×${r.sh}${r.alpha ? ' with transparency' : ''}${o.fill ? ' (background)' : ' (sticker)'}`);
+  cvSetTool('move');
+  cvSelect(o);
+  cvCommit();
+  cvUpdate(true);
+}
+// Canvas height from the background photo ("Match photo"), and refit photos marked "fill".
+function cvFit() {
+  const turned = o => Math.round(o.r / CVQ) & 1;
+  const dims = o => turned(o) ? [o.ih, o.iw] : [o.iw, o.ih];
+  if (cvSizeMode === 'match') {
+    const bp = cvObjs.find(o => o.type === 'photo' && o.fill);
+    if (bp) { const [w, h] = dims(bp); cvH = clamp(Math.round(W * h / w), 96, 2400); }
+  } else cvH = CV_SIZES[cvSizeMode][1];
+  for (const o of cvObjs) {
+    if (o.type === 'photo' && o.fill) {
+      o.r = Math.round(o.r / CVQ) * CVQ;
+      const [w, h] = dims(o);
+      o.s = Math.max(W / w, cvH / h); o.x = W / 2; o.y = cvH / 2;
+    }
+    if (o.type !== 'stroke') { o.x = clamp(o.x, -CVB, W + CVB); o.y = clamp(o.y, -CVB, cvH + CVB); }
+  }
+}
+
+// ----- text -----
+const cvMeas = document.createElement('canvas').getContext('2d');
+function cvTextLayout(o) {
+  const font = `${o.bold ? '700' : '400'} ${o.size}px ${FONTS[o.font][1]}`;
+  const wid = s => { cvMeas.font = font; return cvMeas.measureText(s).width; };
+  const lines = wrapText(o.t || '', o.wrap, wid);
+  const lh = Math.round(o.size * 1.25), pad = Math.round(o.size * 0.12) + 2;
+  const widths = lines.map(wid);
+  const w = (o.t.trim() ? Math.max(o.size * 0.5, ...widths) : o.size * 3) + 2 * pad, h = lines.length * lh + 2 * pad;
+  return { font, lines, widths, lh, pad, w, h, wid };
+}
+// Draws the text centred on (0,0). part: 'all', 'letters' or 'emoji'. paint lets the live view outline white text.
+function cvDrawText(ctx, o, L, part, paint = (s, x, y) => ctx.fillText(s, x, y)) {
+  ctx.font = L.font; ctx.textBaseline = 'middle';
+  L.lines.forEach((line, i) => {
+    const y = -L.h / 2 + L.pad + i * L.lh + L.lh / 2;
+    let x = o.align === 'center' ? -L.widths[i] / 2 : o.align === 'right' ? L.w / 2 - L.pad - L.widths[i] : -L.w / 2 + L.pad;
+    let run = '', re = false;
+    const flush = () => { if (!run) return; if (part === 'all' || (part === 'emoji') === re) paint(run, x, y); x += L.wid(run); run = ''; };
+    for (const g of graphemes(line)) { const e = isEmoji(g); if (run && e !== re) flush(); re = e; run += g; }
+    flush();
+  });
+}
+function cvAddText() {
+  const o = { type: 'text', id: cvNextId++, t: '', font: txt.font, size: 48, wrap: W - 16, bold: false, align: 'center', c: 0, x: W / 2, y: cvH / 2, r: 0, emo: { ...emo } };
+  cvObjs.push(o);
+  cvSetTool('move');
+  cvSelect(o);
+  cvDraw();
+  $('cvTxt').focus();                   // synchronously, so iOS opens the keyboard
+}
+
+// ----- geometry -----
+function cvSize(o) {
+  if (o.type === 'photo') return [o.iw * o.s, o.ih * o.s];
+  if (o.type === 'text') { const L = cvTextLayout(o); return [L.w, L.h]; }
+  return [0, 0];
+}
+function cvBBox(o) {
+  if (o.type === 'stroke') {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < o.pts.length; i += 2) { x0 = Math.min(x0, o.pts[i]); x1 = Math.max(x1, o.pts[i]); y0 = Math.min(y0, o.pts[i + 1]); y1 = Math.max(y1, o.pts[i + 1]); }
+    const m = o.w / 2 + 2;
+    return [x0 - m, y0 - m, x1 + m, y1 + m];
+  }
+  const [w, h] = cvSize(o), c = Math.abs(Math.cos(o.r)), s = Math.abs(Math.sin(o.r));
+  const ex = (c * w + s * h) / 2 + 1, ey = (s * w + c * h) / 2 + 1;
+  return [o.x - ex, o.y - ey, o.x + ex, o.y + ey];
+}
+function cvLocal(o, p) {
+  const dx = p.x - o.x, dy = p.y - o.y, c = Math.cos(o.r), s = Math.sin(o.r);
+  return [dx * c + dy * s, -dx * s + dy * c];
+}
+function cvHit(p) {
+  const slop = 6 / edK;
+  for (let i = cvObjs.length - 1; i >= 0; i--) {
+    const o = cvObjs[i]; if (o.type === 'stroke') continue;
+    const [w, h] = cvSize(o), [lx, ly] = cvLocal(o, p);
+    if (Math.abs(lx) <= w / 2 + slop && Math.abs(ly) <= h / 2 + slop) return o;
+  }
+  return null;
+}
+// Handle positions in dots: the object's bottom-right (turn and resize) and top-left (delete)
+// corners, pulled back inside the editor when the object hangs further out than the margin.
+function cvHandles(o) {
+  const [w, h] = cvSize(o), c = Math.cos(o.r), s = Math.sin(o.r), m = 14 / edK;
+  const at = (lx, ly) => [clamp(o.x + lx * c - ly * s, -CVB + m, W + CVB - m), clamp(o.y + lx * s + ly * c, -CVB + m, cvH + CVB - m)];
+  return { rot: at(w / 2, h / 2), del: at(-w / 2, -h / 2) };
+}
+function cvHandleAt(p) {
+  if (!cvSel || cvTool !== 'move') return null;
+  const hs = cvHandles(cvSel), r = 22 / edK;
+  if (Math.hypot(p.x - hs.rot[0], p.y - hs.rot[1]) <= r) return 'rot';
+  if (Math.hypot(p.x - hs.del[0], p.y - hs.del[1]) <= r) return 'del';
+  return null;
+}
+const cvSnapR = r => { const n = Math.round(r / CVQ); return Math.abs(r - n * CVQ) < 0.07 ? n * CVQ : r; };
+function cvScaleFrom(o, base, f) {
+  if (o.type === 'photo') { const m = Math.max(o.iw, o.ih); o.s = clamp(base.s * f, 12 / m, 4 * Math.max(W, cvH) / m); }
+  else if (o.type === 'text') { const size = clamp(Math.round(base.size * f), 8, 600); o.wrap = base.wrap * size / base.size; o.size = size; }
+}
+
+// ----- turning objects into ink -----
+function cvStrokePath(ctx, o, col) {
+  const p = o.pts;
+  ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = o.w;
+  ctx.strokeStyle = ctx.fillStyle = col;
+  if (p.length <= 4) { ctx.beginPath(); ctx.arc(p[0], p[1], o.w / 2, 0, 2 * Math.PI); ctx.fill(); if (p.length <= 2) return; }
+  ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+  for (let i = 2; i < p.length - 2; i += 2) ctx.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  ctx.lineTo(p[p.length - 2], p[p.length - 1]);
+  ctx.stroke();
+}
+function cvRaster(o) {
+  const bb = cvBBox(o);
+  const x0 = Math.max(0, Math.floor(bb[0])), y0 = Math.max(0, Math.floor(bb[1]));
+  const x1 = Math.min(W, Math.ceil(bb[2])), y1 = Math.min(cvH, Math.ceil(bb[3]));
+  const w = x1 - x0, h = y1 - y0, n = w * h;
+  if (w <= 0 || h <= 0) return null;     // entirely in the margin: nothing prints
+  const mk = () => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.translate(-x0, -y0);
+    return x;
+  };
+  const read = x => { const d = x.getImageData(0, 0, w, h).data; x.canvas.width = x.canvas.height = 0; return d; };
+  const ink = new Uint8Array(n), cov = new Uint8Array(n);
+  // Colour layer → grey (over white, so transparent parts are paper) → the object's own look.
+  const toInk = (d, look, method, gamma) => {
+    const wt = BW_FILTERS[look.filter] || BW_FILTERS.neutral, g = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const a = d[i * 4 + 3] / 255; g[i] = a * (wt[0] * d[i * 4] + wt[1] * d[i * 4 + 1] + wt[2] * d[i * 4 + 2]) + (1 - a) * 255; }
+    return toneAndDither(g, w, h, { style: look.style, hd: false, method, n: gamma, bright: look.bright, contrast: look.contrast, detail: look.detail });
+  };
+  if (o.type === 'stroke') {
+    const x = mk(); cvStrokePath(x, o, '#000');
+    const a = read(x);
+    for (let i = 0; i < n; i++) if (a[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = o.c ? 0 : 1; }
+  } else if (o.type === 'photo') {
+    const im = cvImgs.get(o.imgId); if (!im) return null;
+    const x = mk(); x.imageSmoothingQuality = 'high';
+    x.translate(o.x, o.y); x.rotate(o.r);
+    x.drawImage(im.img, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s);
+    const d = read(x);
+    const t = toInk(d, o.look, $('method').value, gains['1bit']);
+    for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = t[i]; }   // transparent parts stay see-through
+  } else {
+    const L = cvTextLayout(o);
+    const tx = mk(); tx.fillStyle = '#000'; tx.translate(o.x, o.y); tx.rotate(o.r);
+    cvDrawText(tx, o, L, 'letters');
+    const la = read(tx);
+    for (let i = 0; i < n; i++) if (la[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = o.c ? 0 : 1; }
+    if (hasEmoji(o.t)) {
+      const ex = mk(); ex.fillStyle = '#000'; ex.translate(o.x, o.y); ex.rotate(o.r);
+      cvDrawText(ex, o, L, 'emoji');
+      const d = read(ex);
+      const t = toInk(d, o.emo, 'atkinson', EMOJI_GAMMA);
+      for (let i = 0; i < n; i++) if (!cov[i] && d[i * 4 + 3] >= 64) { cov[i] = 1; ink[i] = t[i]; }
+    }
+  }
+  return { x0, y0, w, h, ink, cov };
+}
+function cvKey(o) {
+  return JSON.stringify([o.x, o.y, o.s, o.r, o.size, o.wrap, o.t, o.font, o.bold, o.align, o.c, o.w, o.look, o.emo,
+    o.pts && o.pts.length, o.imgId, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
+}
+function cvLayer(o) { const k = cvKey(o); if (o._k !== k) { o._l = cvRaster(o); o._k = k; } return o._l; }
+function cvComposite(skip) {
+  const out = new Uint8Array(W * cvH);
+  for (const o of cvObjs) {
+    if (o === skip) continue;
+    const L = cvLayer(o); if (!L) continue;
+    for (let y = 0; y < L.h; y++) {
+      const ro = (L.y0 + y) * W + L.x0, ri = y * L.w;
+      for (let x = 0; x < L.w; x++) if (L.cov[ri + x]) out[ro + x] = L.ink[ri + x];
+    }
+  }
+  return out;
+}
+function cvInkToCanvas(ink, c) {
+  c.width = W; c.height = cvH;
+  const x = c.getContext('2d'), id = x.createImageData(W, cvH), d = id.data;
+  for (let i = 0; i < ink.length; i++) { const v = ink[i] ? 30 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  x.putImageData(id, 0, 0);
+}
+// Called from render(): builds the print (current) and shows it in the editor.
+function cvRenderInk() {
+  current = cvObjs.length ? { ink: cvComposite(null), w: W, h: cvH, hd: false } : null;
+  if (current) cvInkToCanvas(current.ink, cvInkC);
+  cvInkValid = !!current;
+  cvDraw();
+  $('dims').textContent = `Print size ${W / 8} × ${Math.round(cvH / 8)} mm`;
+}
+let cvT = 0;
+// Redraw the editor now; recompute the dithered print shortly after (immediately if asked).
+function cvUpdate(now) { cvDraw(); clearTimeout(cvT); cvT = setTimeout(render, now ? 0 : 120); }
+
+// ----- editor view -----
+function cvLayout() {
+  const availW = $('stage').clientWidth || 360, maxH = Math.max(240, innerHeight * 0.5);
+  const tw = W + 2 * CVB, th = cvH + 2 * CVB, dpr = devicePixelRatio || 1;
+  edK = Math.min(availW / tw, maxH / th);
+  ed.style.width = Math.round(tw * edK) + 'px'; ed.style.height = Math.round(th * edK) + 'px';
+  ed.width = Math.round(tw * edK * dpr); ed.height = Math.round(th * edK * dpr);
+}
+function cvDrawLive(x, o) {
+  x.save();
+  if (o.type === 'stroke') cvStrokePath(x, o, o.c ? '#fff' : '#1e1e1e');
+  else {
+    x.translate(o.x, o.y); x.rotate(o.r);
+    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
+    else {
+      const L = cvTextLayout(o);
+      if (o.c) { x.strokeStyle = '#999'; x.lineWidth = Math.max(1, o.size / 16); x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
+      x.fillStyle = o.c ? '#fff' : '#1e1e1e';
+      cvDrawText(x, o, L, 'all');
+    }
+  }
+  x.restore();
+}
+function cvDraw() {
+  if (mode !== 'canvas' || cvView !== 'edit') return;
+  const x = edx, pd = ed.width / (W + 2 * CVB), px = 1 / edK;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, ed.width, ed.height);
+  x.setTransform(pd, 0, 0, pd, CVB * pd, CVB * pd);
+  x.fillStyle = '#e6e0d5'; x.fillRect(-CVB, -CVB, W + 2 * CVB, cvH + 2 * CVB);
+  // The parts hanging over the edge: shown faintly, they don't print.
+  x.save();
+  x.beginPath(); x.rect(-CVB, -CVB, W + 2 * CVB, cvH + 2 * CVB); x.rect(0, 0, W, cvH); x.clip('evenodd');
+  x.globalAlpha = 0.4;
+  for (const o of cvObjs) cvDrawLive(x, o);
+  x.restore();
+  // The print area: the dithered print, or while moving/drawing, the rest of the print plus the object live.
+  x.save();
+  x.beginPath(); x.rect(0, 0, W, cvH); x.clip();
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, cvH);
+  x.imageSmoothingEnabled = false;
+  if (cvLive) { x.drawImage(cvRestC, 0, 0); cvDrawLive(x, cvLive); }
+  else if (cvInkValid && cvInkC.height === cvH) x.drawImage(cvInkC, 0, 0);
+  else for (const o of cvObjs) cvDrawLive(x, o);
+  x.restore();
+  x.strokeStyle = 'rgba(0,0,0,.3)'; x.lineWidth = px; x.strokeRect(0, 0, W, cvH);
+  if (!cvObjs.length) {
+    x.fillStyle = '#7a746b'; x.font = `${14 * px}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('Add a photo or text below', W / 2, cvH / 2);
+    x.textAlign = 'start';
+  }
+  // Selection frame with a delete button (top left) and a turn-and-resize handle (bottom right).
+  if (cvSel && cvTool === 'move') {
+    const o = cvSel, [w, h] = cvSize(o), hr = 12 * px;
+    x.save(); x.translate(o.x, o.y); x.rotate(o.r);
+    x.setLineDash([5 * px, 4 * px]); x.strokeStyle = '#d2553a'; x.lineWidth = 1.5 * px;
+    x.strokeRect(-w / 2, -h / 2, w, h); x.setLineDash([]);
+    if (o.type === 'text' && !o.t.trim()) {
+      x.fillStyle = '#b0a99d'; x.font = `${Math.min(o.size, 40)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('Type text', 0, 0);
+    }
+    x.restore();
+    const hs = cvHandles(o), [rx, ry] = hs.rot, [dx, dy] = hs.del, k = hr * 0.38;
+    x.lineWidth = 2 * px; x.lineCap = 'round';
+    x.fillStyle = '#d2553a'; x.beginPath(); x.arc(rx, ry, hr, 0, 2 * Math.PI); x.fill();
+    x.strokeStyle = '#fff'; x.beginPath(); x.arc(rx, ry, hr * 0.5, -2.4, 1.4); x.stroke();
+    const ax = rx + hr * 0.5 * Math.cos(1.4), ay = ry + hr * 0.5 * Math.sin(1.4);
+    x.beginPath(); x.moveTo(ax + 4 * px, ay - 1 * px); x.lineTo(ax, ay); x.lineTo(ax + 1 * px, ay - 4 * px); x.stroke();
+    x.fillStyle = '#1d1b18'; x.beginPath(); x.arc(dx, dy, hr, 0, 2 * Math.PI); x.fill();
+    x.beginPath(); x.moveTo(dx - k, dy - k); x.lineTo(dx + k, dy + k); x.moveTo(dx + k, dy - k); x.lineTo(dx - k, dy + k); x.stroke();
+  }
+}
+let cvRaf = 0;
+const cvDrawSoon = () => { cancelAnimationFrame(cvRaf); cvRaf = requestAnimationFrame(cvDraw); };
+
+// ----- touch: one finger moves or draws, two fingers resize and rotate the selected object -----
+const cvPtrs = new Map();
+let cvG = null;
+function cvPt(e) {
+  const r = ed.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * (W + 2 * CVB) - CVB, y: (e.clientY - r.top) / r.height * (cvH + 2 * CVB) - CVB };
+}
+function cvBeginLive(o) { cvLive = o; cvInkToCanvas(cvComposite(o), cvRestC); }
+const cvBase = o => ({ s: o.s, size: o.size, wrap: o.wrap, r: o.r, x: o.x, y: o.y });
+function cvStartPinch() {
+  const [a, b] = [...cvPtrs.values()], o = cvSel;
+  cvG = { kind: 'pinch', o, d0: Math.hypot(b.x - a.x, b.y - a.y) || 1, a0: Math.atan2(b.y - a.y, b.x - a.x), m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, base: cvBase(o) };
+  if (cvLive !== o) cvBeginLive(o);
+}
+ed.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { ed.setPointerCapture(e.pointerId); } catch {}
+  const p = cvPt(e);
+  cvPtrs.set(e.pointerId, p);
+  if (cvPtrs.size === 2) {
+    if (cvG && cvG.kind === 'pen') return;                       // a second finger while drawing is ignored
+    if (cvSel && cvTool === 'move') cvStartPinch();
+    return;
+  }
+  if (cvPtrs.size > 2) return;
+  if (cvTool === 'pen') {
+    const o = { type: 'stroke', id: cvNextId++, pts: [p.x, p.y], w: cvPen.w, c: cvPen.c };
+    cvBeginLive(o);
+    cvObjs.push(o);
+    cvG = { kind: 'pen', o };
+    cvDraw();
+    return;
+  }
+  const hd = cvHandleAt(p);
+  if (hd === 'del') { cvDelete(); return; }
+  if (hd === 'rot') {
+    const o = cvSel;
+    cvG = { kind: 'handle', o, a0: Math.atan2(p.y - o.y, p.x - o.x), d0: Math.hypot(p.x - o.x, p.y - o.y) || 1, base: cvBase(o) };
+    cvBeginLive(o); cvDraw();
+    return;
+  }
+  const hit = cvHit(p);
+  if (!hit) { cvSelect(null); cvG = null; cvDraw(); return; }
+  // A background photo has to be tapped once first, so a slightly missed sticker doesn't drag it.
+  const wasSel = hit === cvSel;
+  cvSelect(hit);
+  if (hit.fill && !wasSel) { cvG = null; cvDraw(); return; }
+  cvG = { kind: 'drag', o: hit, p0: p, base: cvBase(hit) };
+  cvBeginLive(hit);
+  cvDraw();
+});
+ed.addEventListener('pointermove', e => {
+  if (!cvPtrs.has(e.pointerId)) return;
+  e.preventDefault();
+  const p = cvPt(e);
+  cvPtrs.set(e.pointerId, p);
+  if (!cvG) return;
+  const o = cvG.o, b = cvG.base;
+  if (cvG.kind === 'pen') {
+    const n = o.pts.length;
+    if (Math.hypot(p.x - o.pts[n - 2], p.y - o.pts[n - 1]) >= 1) o.pts.push(p.x, p.y);
+  } else if (cvG.kind === 'drag') {
+    o.x = clamp(b.x + p.x - cvG.p0.x, -CVB, W + CVB); o.y = clamp(b.y + p.y - cvG.p0.y, -CVB, cvH + CVB);
+    o.fill = false;
+  } else if (cvG.kind === 'handle') {
+    o.r = cvSnapR(b.r + Math.atan2(p.y - o.y, p.x - o.x) - cvG.a0);
+    cvScaleFrom(o, b, Math.hypot(p.x - o.x, p.y - o.y) / cvG.d0);
+    o.fill = false;
+  } else if (cvG.kind === 'pinch' && cvPtrs.size >= 2) {
+    const [q1, q2] = [...cvPtrs.values()];
+    o.r = cvSnapR(b.r + Math.atan2(q2.y - q1.y, q2.x - q1.x) - cvG.a0);
+    cvScaleFrom(o, b, Math.hypot(q2.x - q1.x, q2.y - q1.y) / cvG.d0);
+    o.x = clamp(b.x + (q1.x + q2.x) / 2 - cvG.m0.x, -CVB, W + CVB); o.y = clamp(b.y + (q1.y + q2.y) / 2 - cvG.m0.y, -CVB, cvH + CVB);
+    o.fill = false;
+  }
+  cvDrawSoon();
+});
+function cvPtrUp(e) {
+  if (!cvPtrs.delete(e.pointerId)) return;
+  if (cvG && cvG.kind === 'pinch' && cvPtrs.size === 1) {        // one finger lifted: carry on dragging
+    const p = [...cvPtrs.values()][0];
+    cvG = { kind: 'drag', o: cvG.o, p0: p, base: cvBase(cvG.o) };
+    return;
+  }
+  if (cvPtrs.size) return;
+  const g = cvG; cvG = null;
+  if (!cvLive) return;
+  cvLive = null;
+  if (g && g.kind !== 'pen') cvPanel();                           // size slider etc. follow the gesture
+  cvCommit();
+  cvUpdate(true);
+}
+ed.addEventListener('pointerup', cvPtrUp);
+ed.addEventListener('pointercancel', cvPtrUp);
+ed.addEventListener('gesturestart', e => e.preventDefault());    // Safari: don't zoom the page while pinching
+ed.addEventListener('contextmenu', e => e.preventDefault());
+
+// ----- selection, tools, panels -----
+function cvSelect(o) {
+  const prev = cvSel;
+  if (prev && prev !== o && prev.type === 'text' && !prev.t.trim()) {   // an empty text box disappears
+    cvObjs = cvObjs.filter(q => q !== prev);
+  }
+  cvSel = o;
+  if (prev !== o) cvPanel();
+}
+function cvSetTool(t) {
+  cvTool = t;
+  if (t === 'pen') cvSelect(null);
+  cvPanel(); cvDraw();
+}
+function cvDelete() {
+  if (!cvSel) return;
+  cvObjs = cvObjs.filter(q => q !== cvSel);
+  cvSel = null;
+  cvPanel(); cvCommit(); cvUpdate(true);
+}
+const cvOn = (box, attr, val) => { for (const bt of $(box).querySelectorAll('button')) bt.classList.toggle('on', bt.dataset[attr] === String(val)); };
+function cvPanel() {
+  const s = cvSel, pen = cvTool === 'pen';
+  $('cvMove').classList.toggle('sec', pen); $('cvPen').classList.toggle('sec', !pen);
+  $('cvPanePen').classList.toggle('hide', !pen);
+  $('cvPanePhoto').classList.toggle('hide', pen || !s || s.type !== 'photo');
+  $('cvPaneText').classList.toggle('hide', pen || !s || s.type !== 'text');
+  $('cvObjRow').classList.toggle('hide', pen || !s);
+  $('cvPaneCanvas').classList.toggle('hide', pen || !!s);
+  $('cvUndo').disabled = !cvUndoStack.length && !cvDirty();
+  $('cvRedo').disabled = !cvRedoStack.length;
+  if (pen) {
+    cvOn('cvPenColor', 'c', cvPen.c);
+    $('cvPenW').value = cvPen.w; $('cvPenWV').textContent = `${(cvPen.w / 8).toFixed(1)} mm`;
+  } else if (s && s.type === 'photo') {
+    cvOn('cvPStyle', 'k', s.look.style);
+    $('cvPHint').textContent = STYLES[s.look.style].h;
+    for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']]) { $(id).value = s.look[k]; $(id + 'V').textContent = s.look[k]; }
+    $('cvPFilter').value = s.look.filter;
+  } else if (s && s.type === 'text') {
+    if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
+    cvOn('cvFonts', 'f', s.font); cvOn('cvAlign', 'a', s.align); cvOn('cvTColor', 'c', s.c);
+    $('cvBold').classList.toggle('on', s.bold);
+    $('cvSize').value = s.size; $('cvSizeV').textContent = `${(s.size / 8).toFixed(1)} mm`;
+    $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
+    cvOn('cvEStyle', 'k', s.emo.style);
+    for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']]) { $(id).value = s.emo[k]; $(id + 'V').textContent = s.emo[k]; }
+    $('cvEFilter').value = s.emo.filter;
+  } else if (!s) cvOn('cvSizeChips', 's', cvSizeMode);
+  $('btnPrint').textContent = 'Print';
+}
+// A setting of the selected object changed: show it, recompute shortly, remember for undo.
+const cvEdited = () => { cvUpdate(); cvCommitSoon(); $('cvUndo').disabled = false; };
+
+$('cvSizeChips').innerHTML = Object.entries(CV_SIZES).map(([k, [n]]) => `<button type="button" data-s="${k}">${n}</button>`).join('');
+$('cvPStyle').innerHTML = $('cvEStyle').innerHTML = Object.entries(STYLES).map(([k, st]) => `<button type="button" data-k="${k}">${st.n}</button>`).join('');
+$('cvFonts').innerHTML = Object.entries(FONTS).map(([k, [name, stack]]) => `<button type="button" data-f="${k}" style='font-family:${stack}'>${name}</button>`).join('');
+$('cvMove').onclick = () => cvSetTool('move');
+$('cvPen').onclick = () => cvSetTool('pen');
+$('cvAddPhoto').onclick = () => $('cvFile').click();
+$('cvFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) cvAddPhotoBlob(f); };
+$('cvAddText').onclick = cvAddText;
+$('cvUndo').onclick = () => cvStep(-1);
+$('cvRedo').onclick = () => cvStep(1);
+$('cvEdit').onclick = () => cvSetView('edit');
+$('cvPrev').onclick = () => cvSetView('paper');
+$('cvPenColor').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; cvPen.c = +bt.dataset.c; cvSavePen(); cvPanel(); };
+$('cvPenW').oninput = () => { cvPen.w = +$('cvPenW').value; cvSavePen(); cvPanel(); };
+const cvSavePen = () => { try { localStorage.setItem('pp-cpen', JSON.stringify(cvPen)); } catch {} };
+const cvSaveLook = s => { Object.assign(cvLook, s.look); try { localStorage.setItem('pp-clook', JSON.stringify(cvLook)); } catch {} };
+$('cvPStyle').onclick = e => {
+  const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return;
+  s.look.style = bt.dataset.k;
+  s.look.detail = s.look.style === 'standard' ? CV_LOOK_DEFAULT.detail : 1;   // styles: 1 = as designed
+  cvSaveLook(s); cvPanel(); cvEdited();
+};
+for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']])
+  $(id).oninput = () => { const s = cvSel; if (!s) return; s.look[k] = +$(id).value; $(id + 'V').textContent = s.look[k]; cvSaveLook(s); cvEdited(); };
+$('cvPFilter').onchange = () => { const s = cvSel; if (!s) return; s.look.filter = $('cvPFilter').value; cvSaveLook(s); cvEdited(); };
+$('cvFill').onclick = () => {
+  const s = cvSel; if (!s) return;
+  s.fill = true;
+  cvObjs = [s, ...cvObjs.filter(q => q !== s)];          // a filling photo goes to the back
+  cvFit(); cvLayout(); cvCommit(); cvUpdate(true);
+};
+$('cvRot90').onclick = () => {
+  const s = cvSel; if (!s) return;
+  s.r = cvSnapR(s.r + CVQ);
+  if (s.fill) { cvFit(); cvLayout(); }
+  cvCommit(); cvUpdate(true);
+};
+$('cvFwd').onclick = () => cvMoveZ(1);
+$('cvBack').onclick = () => cvMoveZ(-1);
+function cvMoveZ(d) {
+  const i = cvObjs.indexOf(cvSel), j = i + d;
+  if (i < 0 || j < 0 || j >= cvObjs.length) return;
+  [cvObjs[i], cvObjs[j]] = [cvObjs[j], cvObjs[i]];
+  cvCommit(); cvUpdate(true);
+}
+$('cvDup').onclick = () => {
+  const s = cvSel; if (!s) return;
+  const o = { ...s, id: cvNextId++, fill: false, x: clamp(s.x + 24, -CVB, W + CVB), y: clamp(s.y + 24, -CVB, cvH + CVB), look: s.look && { ...s.look }, emo: s.emo && { ...s.emo } };
+  delete o._k; delete o._l;
+  cvObjs.push(o); cvSelect(o); cvCommit(); cvUpdate(true);
+};
+$('cvDel').onclick = cvDelete;
+$('cvTxt').oninput = () => {
+  const s = cvSel; if (!s || s.type !== 'text') return;
+  s.t = $('cvTxt').value;
+  $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
+  cvEdited();
+};
+$('cvFonts').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.font = bt.dataset.f; cvPanel(); cvEdited(); };
+$('cvAlign').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.align = bt.dataset.a; cvPanel(); cvEdited(); };
+$('cvTColor').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.c = +bt.dataset.c; cvPanel(); cvEdited(); };
+$('cvBold').onclick = () => { const s = cvSel; if (!s) return; s.bold = !s.bold; cvPanel(); cvEdited(); };
+$('cvSize').oninput = () => {
+  const s = cvSel; if (!s) return;
+  cvScaleFrom(s, cvBase(s), +$('cvSize').value / s.size);
+  $('cvSizeV').textContent = `${(s.size / 8).toFixed(1)} mm`;
+  cvEdited();
+};
+$('cvEStyle').onclick = e => {
+  const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return;
+  s.emo.style = bt.dataset.k;
+  s.emo.detail = s.emo.style === 'standard' ? EMOJI_DEFAULTS.detail : 1;
+  cvPanel(); cvEdited();
+};
+for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']])
+  $(id).oninput = () => { const s = cvSel; if (!s) return; s.emo[k] = +$(id).value; $(id + 'V').textContent = s.emo[k]; cvEdited(); };
+$('cvEFilter').onchange = () => { const s = cvSel; if (!s) return; s.emo.filter = $('cvEFilter').value; cvEdited(); };
+$('cvEReset').onclick = () => { const s = cvSel; if (!s) return; s.emo = { ...EMOJI_DEFAULTS }; cvPanel(); cvEdited(); };
+$('cvSizeChips').onclick = e => {
+  const bt = e.target.closest('button'); if (!bt) return;
+  cvSizeMode = bt.dataset.s;
+  if (cvSizeMode === 'match' && !cvObjs.some(o => o.type === 'photo' && o.fill)) {
+    const bp = cvObjs.find(o => o.type === 'photo');
+    if (bp) { bp.fill = true; cvObjs = [bp, ...cvObjs.filter(q => q !== bp)]; }
+  }
+  cvFit(); cvLayout(); cvPanel(); cvCommit(); cvUpdate(true);
+};
+$('cvClear').onclick = () => { if (!cvObjs.length) return; cvObjs = []; cvSel = null; cvPanel(); cvCommit(); cvUpdate(true); notify('Canvas cleared. Tap ↶ to bring it back.', 'info'); };
+// Pasting a picture: the Paste button where the browser allows reading the clipboard, and a normal paste.
+$('cvPaste').classList.toggle('hide', !(navigator.clipboard && navigator.clipboard.read));
+$('cvPaste').onclick = async () => {
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const t = it.types.find(t => t.startsWith('image/'));
+      if (t) { await cvAddPhotoBlob(await it.getType(t)); return; }
+    }
+    notify('There\'s no picture to paste. Copy one first.', 'info');
+  } catch (err) {
+    log('Paste failed: ' + err.message);
+    notify('Pasting doesn\'t work here. Save the picture to Photos and use +🖼 instead.', 'info');
+  }
+};
+document.addEventListener('paste', e => {
+  if (mode !== 'canvas') return;
+  const it = [...(e.clipboardData && e.clipboardData.items || [])].find(i => i.type.startsWith('image/'));
+  if (!it) return;
+  e.preventDefault();
+  cvAddPhotoBlob(it.getAsFile());
+});
+function cvSetView(v) {
+  cvView = v;
+  $('cvEdit').classList.toggle('sec', v !== 'edit'); $('cvPrev').classList.toggle('sec', v === 'edit');
+  cvShowView();
+  if (v === 'edit') cvLayout();
+  render();
+}
+function cvShowView() {
+  const editing = mode === 'canvas' && cvView === 'edit';
+  ed.classList.toggle('hide', !editing);
+  $('preview').classList.toggle('hide', editing);
+  $('edBar').classList.toggle('hide', mode !== 'canvas');
+}
+addEventListener('resize', () => { if (mode === 'canvas' && cvView === 'edit') { cvLayout(); cvDraw(); } });
+
+// ----- undo / redo (snapshots of the whole scene) -----
+let cvUndoStack = [], cvRedoStack = [], cvSaved = null, cvCT = 0;
+const cvPlain = o => { const { _k, _l, ...r } = o; return r; };
+const cvSnap = () => ({ H: cvH, mode: cvSizeMode, objs: cvObjs.map(o => ({ ...o, look: o.look && { ...o.look }, emo: o.emo && { ...o.emo } })) });
+const cvSerial = s => JSON.stringify({ H: s.H, mode: s.mode, objs: s.objs.map(cvPlain) });
+const cvDirty = () => !cvSaved || cvSerial(cvSaved) !== cvSerial(cvSnap());
+function cvCommit() {
+  clearTimeout(cvCT);
+  if (!cvDirty()) return;
+  if (cvSaved) { cvUndoStack.push(cvSaved); if (cvUndoStack.length > 50) cvUndoStack.shift(); }
+  cvRedoStack = [];
+  cvSaved = cvSnap();
+  cvPersist();
+  $('cvUndo').disabled = !cvUndoStack.length; $('cvRedo').disabled = true;
+}
+const cvCommitSoon = () => { clearTimeout(cvCT); cvCT = setTimeout(cvCommit, 600); };
+function cvRestore(s) {
+  cvH = s.H; cvSizeMode = s.mode;
+  cvObjs = s.objs.map(o => ({ ...o, look: o.look && { ...o.look }, emo: o.emo && { ...o.emo } }));
+  cvSel = null;
+  if (mode === 'canvas' && cvView === 'edit') cvLayout();
+  cvPanel(); cvUpdate(true);
+}
+function cvStep(d) {
+  cvCommit();
+  const from = d < 0 ? cvUndoStack : cvRedoStack, to = d < 0 ? cvRedoStack : cvUndoStack;
+  if (!from.length) return;
+  to.push(cvSaved);
+  cvSaved = from.pop();
+  cvRestore(cvSaved);
+  cvPersist();
+}
+
+// ----- kept on this device (IndexedDB), so a reload or closed tab doesn't lose the canvas -----
+let cvDbP = null;
+const cvDb = () => cvDbP || (cvDbP = new Promise((res, rej) => {
+  const r = indexedDB.open('pocket-printer', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+}));
+const idbDo = (m, fn) => cvDb().then(db => new Promise((res, rej) => {
+  const t = db.transaction('kv', m), q = fn(t.objectStore('kv'));
+  t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+}));
+const idbSet = (k, v) => idbDo('readwrite', s => s.put(v, k));
+const idbGet = k => idbDo('readonly', s => s.get(k));
+const idbKeys = () => idbDo('readonly', s => s.getAllKeys());
+const idbDel = k => idbDo('readwrite', s => s.delete(k));
+function idbPutImg(id, c) { try { c.toBlob(b => { if (b) idbSet('img:' + id, b).catch(err => log('Could not save the picture: ' + err.message)); }, 'image/png'); } catch {} }
+let cvPT = 0;
+function cvPersist() { clearTimeout(cvPT); cvPT = setTimeout(() => idbSet('scene', cvSerial(cvSnap())).catch(err => log('Could not save the canvas: ' + err.message)), 300); }
+async function cvLoadSaved() {
+  try {
+    const raw = await idbGet('scene'); if (!raw) return;
+    const sc = JSON.parse(raw);
+    for (const o of sc.objs) if (o.type === 'photo' && !cvImgs.has(o.imgId)) {
+      const b = await idbGet('img:' + o.imgId);
+      if (b) cvImgs.set(o.imgId, await cvLoadImage(b));
+    }
+    sc.objs = sc.objs.filter(o => o.type !== 'photo' || cvImgs.has(o.imgId));
+    sc.objs = sc.objs.filter(o => o.type !== 'text' || o.t.trim());
+    cvNextId = Math.max(0, ...sc.objs.map(o => o.id)) + 1;
+    cvSaved = sc; cvUndoStack = []; cvRedoStack = [];
+    cvRestore(sc);
+    for (const k of await idbKeys()) if (String(k).startsWith('img:') && !sc.objs.some(o => 'img:' + o.imgId === k)) idbDel(k);
+    log(`Canvas restored: ${sc.objs.length} object(s)`);
+  } catch (err) { log('Could not load the saved canvas: ' + err.message); }
+}
+$('tabCanvas').onclick = () => setMode('canvas');
 
 // ---------- print ----------
 let cancelWait = false;
@@ -1461,6 +2249,8 @@ view = 'paper';
 $('spreadRow').classList.remove('hide');
 setPmode(pmode);
 setMode('photo');
+cvSaved = cvSnap();
+cvLoadSaved();
 if (!navigator.bluetooth) { log('Note: this browser has no Web Bluetooth. Use Bluefy on iPhone/iPad, or Chrome/Edge on a computer.'); $('noBt').classList.remove('hide'); }
 </script>
 </body>
