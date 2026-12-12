@@ -89,6 +89,7 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - v0.28: optional **outline** around the letters in the opposite colour (`o.ol` = width in dots, 1–20, default 3, last width remembered in `pp-cola`). Drawn as `strokeText` with lineWidth 2×ol under the letters; the text box padding grows by the outline width. Letters only, not emojis.
 - v0.34: per-picture **Blend** chips (Normal / Multiply, `o.blend = 'mul'`). Multiply: only the picture's black dots go into the coverage mask, its white dots are transparent, so lower layers show through (double exposure). Part of `cvKey`; the live drag preview draws the grey image with `globalCompositeOperation = 'multiply'`.
 - v0.35: **Top / Bottom** buttons next to Forward / Back (`cvMoveEnd`): move the selected object to the end / start of `cvObjs`.
+- v0.36: Blend also for **text** (`cvTBlend` chips). Multiply is now a generic post-pass at the end of `cvRaster` (coverage cleared wherever ink is white), so white letters/outlines vanish and emoji whites turn see-through; black letters look the same as Normal. Live drag preview uses `multiply` for text too.
 - Undo/redo: snapshots of the whole scene (50 steps). The scene is saved in **IndexedDB** (`pocket-printer` / `kv`: `scene` + `img:<id>` PNG blobs), restored on load; unused images are removed at load.
 - Paste: "Paste picture" button where `navigator.clipboard.read` exists (untested in Bluefy) and normal paste events.
 - Tested in headless Chromium with simulated touch; **not yet tested on the iPhone/iPad or printed**.

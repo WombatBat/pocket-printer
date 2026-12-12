@@ -178,6 +178,12 @@ progress{width:100%;height:8px;margin-top:10px}
       </span>
       <button type="button" id="cvOutline">Outline</button>
     </div>
+    <div class="kv" style="margin:10px 0 6px">Blend</div>
+    <div id="cvTBlend" class="chips">
+      <button type="button" data-b="">Normal</button>
+      <button type="button" data-b="mul">Multiply</button>
+    </div>
+    <p id="cvTBlendHint" class="hint"></p>
     <label id="cvOlRow" class="hide"><span>Outline width</span><input id="cvOlW" type="range" min="1" max="20" step="1"><span id="cvOlWV" class="val"></span></label>
     <div id="cvEmoBox" class="sub hide">
       <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="cvEReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
@@ -365,11 +371,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.35';
+const VERSION = 'v0.36';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.36', ['Canvas: text boxes can blend too – with "Multiply" only black prints, white letters, outlines and the light parts of emojis become see-through']],
   ['v0.35', ['Canvas: "Top" and "Bottom" buttons move a picture or text all the way to the front or back']],
   ['v0.34', ['Canvas: pictures can now blend like a double exposure – choose "Blend: Multiply" on a picture and its white parts let what\'s underneath show through']],
   ['v0.33', ['"What\'s new" now only shows what changed since you last looked']],
@@ -1719,9 +1726,7 @@ function cvRaster(o) {
     x.drawImage(im.img, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s);
     const d = read(x);
     const t = toInk(d, o.look, $('method').value, gains['1bit']);
-    // Transparent parts stay see-through. Multiply: only the black dots print, white dots let what's below show through.
-    const mul = o.blend === 'mul';
-    for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128 && (!mul || t[i])) { cov[i] = 1; ink[i] = t[i]; }
+    for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = t[i]; }   // transparent parts stay see-through
   } else {
     const L = cvTextLayout(o);
     const tx = mk(); tx.fillStyle = '#000'; tx.translate(o.x, o.y); tx.rotate(o.r);
@@ -1743,6 +1748,8 @@ function cvRaster(o) {
       for (let i = 0; i < n; i++) if (!cov[i] && d[i * 4 + 3] >= 64) { cov[i] = 1; ink[i] = t[i]; }
     }
   }
+  // Multiply: only the black dots print, white dots let what's below show through.
+  if (o.blend === 'mul') for (let i = 0; i < n; i++) if (!ink[i]) cov[i] = 0;
   return { x0, y0, w, h, ink, cov };
 }
 function cvKey(o) {
@@ -1793,7 +1800,8 @@ function cvDrawLive(x, o) {
   if (o.type === 'stroke') cvStrokePath(x, o, o.c ? '#fff' : '#1e1e1e');
   else {
     x.translate(o.x, o.y); x.rotate(o.r);
-    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (o.blend === 'mul') x.globalCompositeOperation = 'multiply'; if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
+    if (o.blend === 'mul') x.globalCompositeOperation = 'multiply';
+    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
     else {
       const L = cvTextLayout(o);
       if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', 'stroke'); }
@@ -1992,8 +2000,7 @@ function cvPanel() {
     $('cvPHint').textContent = STYLES[s.look.style].h;
     for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']]) { $(id).value = s.look[k]; $(id + 'V').textContent = s.look[k]; }
     $('cvPFilter').value = s.look.filter;
-    cvOn('cvBlend', 'b', s.blend || '');
-    $('cvBlendHint').textContent = s.blend === 'mul' ? 'Black prints, white is see-through: what\'s underneath shows through the light parts, like a double exposure.' : 'The picture covers what\'s underneath it.';
+    cvShowBlend('cvBlend', s, 'The picture covers what\'s underneath it.');
   } else if (s && s.type === 'text') {
     if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
     cvOn('cvFonts', 'f', s.font); cvOn('cvAlign', 'a', s.align); cvOn('cvTColor', 'c', s.c);
@@ -2005,6 +2012,7 @@ function cvPanel() {
     cvOn('cvEStyle', 'k', s.emo.style);
     for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']]) { $(id).value = s.emo[k]; $(id + 'V').textContent = s.emo[k]; }
     $('cvEFilter').value = s.emo.filter;
+    cvShowBlend('cvTBlend', s, 'White letters and outlines cover what\'s underneath them.');
   } else if (!s) cvOn('cvSizeChips', 's', cvSizeMode);
   $('btnPrint').textContent = 'Print';
 }
@@ -2042,9 +2050,13 @@ $('cvFill').onclick = () => {
   cvObjs = [s, ...cvObjs.filter(q => q !== s)];          // a filling photo goes to the back
   cvFit(); cvLayout(); cvCommit(); cvUpdate(true);
 };
-$('cvBlend').onclick = e => {
-  const bt = e.target.closest('button'), s = cvSel; if (!bt || !s || s.type !== 'photo') return;
-  s.blend = bt.dataset.b || undefined; if (!s.blend) delete s.blend;
+function cvShowBlend(id, s, normal) {
+  cvOn(id, 'b', s.blend || '');
+  $(id + 'Hint').textContent = s.blend === 'mul' ? 'Only black prints, white is see-through: what\'s underneath shows through, like a double exposure.' : normal;
+}
+$('cvBlend').onclick = $('cvTBlend').onclick = e => {
+  const bt = e.target.closest('button'), s = cvSel; if (!bt || !s || s.type === 'stroke') return;
+  if (bt.dataset.b) s.blend = bt.dataset.b; else delete s.blend;
   cvPanel(); cvCommit(); cvUpdate(true);
 };
 $('cvRot90').onclick = () => {
