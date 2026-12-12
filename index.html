@@ -114,9 +114,9 @@ progress{width:100%;height:8px;margin-top:10px}
     <select id="chunk"><option>20</option><option>48</option><option>96</option><option>128</option><option>180</option><option selected>182</option><option>192</option></select>
   </label>
   <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
-  <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="20"></label>
+  <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="16"></label>
   <label><span>Print speed 1-bit (lines/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
-  <label><span>Print speed HD (13 = as measured)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="13"></label>
+  <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="15"></label>
   <label><span>Wait until head ≤ (°C, 0 = off)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
   <label><span>Also wait in 1-bit mode</span><input id="coolAll" type="checkbox"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
@@ -140,11 +140,11 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.19';
+const VERSION = 'v0.20';
 const CHANGES = [
-  'HD pacing now estimates each line\'s print time from how dark it is (light lines are faster, dark ones slower)',
-  '"Buffer full" hint now only brakes briefly instead of slowing down for good – that made light photos run dry',
-  'After each print the log shows the measured speed and mean darkness, so the model can be fine-tuned'
+  'Your logs showed HD prints at ~14–15 lines/s regardless of darkness – the darkness-based model was wrong and has been removed',
+  'HD pacing now assumes 15 lines/s and keeps ~16 KB waiting in the printer, below the ~20 KB point where it signals "buffer full"',
+  'The "buffer full" brake stays as a safety net for when the printer slows down (e.g. hot head)'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -184,8 +184,8 @@ $('btnCopy').onclick = async () => {
 const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd', 'coolTo'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
-  if (s.rateHd == 14.5 || s.rateHd == 12) s.rateHd = 13;   // v0.18b: speed now modelled per line
-  if (s.bufLimit == 24) s.bufLimit = 20;
+  if ([14.5, 12, 13].includes(+s.rateHd)) s.rateHd = 15;   // v0.20: measured HD speed
+  if ([24, 20].includes(+s.bufLimit)) s.bufLimit = 16;       // stay below the ~20 KB 'buffer full' threshold
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
 } catch {}
 function saveSettings() {
@@ -791,9 +791,9 @@ async function doPrint() {
     // Line-by-line print time model: blank lines (the feed, white margins) print almost instantly,
     // image lines at the assumed speed. The page tracks how many lines the printer has probably
     // finished and keeps the data still waiting in its buffer at or below BUF_LIMIT.
-    // HD print speed depends on how dark a line is (more heat = slower). Model, fitted to the logs:
-    // time per line ≈ 0.053 s + 0.063 s × mean darkness, scaled by the "Print speed HD" setting
-    // (13 = model as measured). Blank lines print almost instantly.
+    // Measured (12 Dec logs): HD prints at roughly 14–15 lines/s whatever the darkness, so assume a
+    // constant, slightly fast speed – running dry is fatal and silent, overflow is announced by the
+    // printer's "buffer full" hint (it fires at ~20 KB waiting). Blank lines print almost instantly.
     const lineRate = hd ? +$('rateHd').value : +$('rate1').value;
     const BLANK_RATE = 80;
     const lineTime = new Float32Array(H);
@@ -803,7 +803,7 @@ async function doPrint() {
       if (y < current.h) for (let x = 0; x < W; x++) { const v = current.ink[y * W + x]; if (v) { any = true; e += hd ? HD_PRINT[v] : 1; } }
       e /= W;
       if (!any) lineTime[y] = 1 / BLANK_RATE;
-      else if (hd) { lineTime[y] = (0.053 + 0.063 * e) * (13 / lineRate); darkSum += e; darkLines++; }
+      else if (hd) { lineTime[y] = 1 / lineRate; darkSum += e; darkLines++; }
       else lineTime[y] = 1 / lineRate;
     }
     let slow = 1, credit = 0, printedLines = 0, lastT = t0, fullSignals = 0;
@@ -846,7 +846,7 @@ async function doPrint() {
       $('prog').value = $('prog2').value = printPct = sent / buf.length;
     }
     onBufferFull = null;
-    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, speed setting ${lineRate}${slow !== 1 ? ` (braked ×${slow.toFixed(2)})` : ''}, mean line darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
+    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, speed ${lineRate} lines/s${slow !== 1 ? ` (braked ×${slow.toFixed(2)})` : ''}, mean line darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
     const secs = (performance.now() - t0) / 1000;
     log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
     if (doneAt) {
