@@ -140,11 +140,11 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.17';
+const VERSION = 'v0.18';
 const CHANGES = [
-  'The page now listens to the printer\'s "buffer full" signal (AE 10): it pauses, then continues more slowly – no more shifted/wrapped prints',
-  'Safer defaults: HD print speed 12 lines/s, buffer limit 20 KB (old saved defaults were updated)',
-  'The log reports how many "buffer full" signals arrived during a print'
+  'Pacing now knows blank lines (the feed and white margins) print almost instantly – fixes the printer stopping just before the end',
+  'Gentler reaction to the printer\'s "buffer full" hint: no long pause any more (that let the printer run dry and stop at line 230)',
+  'The log now says clearly whether an early stop only cut the blank feed (picture complete) or the picture itself'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -788,28 +788,44 @@ async function doPrint() {
     // (measured: ~15.6 lines/s in HD, 30+ lines/s in 1-bit). Estimate how much is still waiting
     // in its buffer and never let that exceed BUF_LIMIT, so nothing gets dropped.
     const BUF_LIMIT = +$('bufLimit').value * 1024;
-    let rate = (hd ? +$('rateHd').value : +$('rate1').value) * BPL; // bytes the printer consumes per second (conservative)
-    let printedEst = 0, lastT = t0, holdUntil = 0, fullSignals = 0;
-    const tick = () => { const now = performance.now(); printedEst += rate * (now - lastT) / 1000; lastT = now; };
+    // Line-by-line print time model: blank lines (the feed, white margins) print almost instantly,
+    // image lines at the assumed speed. The page tracks how many lines the printer has probably
+    // finished and keeps the data still waiting in its buffer at or below BUF_LIMIT.
+    const lineRate = hd ? +$('rateHd').value : +$('rate1').value;
+    const BLANK_RATE = 80;
+    const lineTime = new Float32Array(H);
+    for (let y = 0; y < H; y++) {
+      let blank = true;
+      for (let j = y * BPL, e2 = j + BPL; j < e2; j++) if (buf[j]) { blank = false; break; }
+      lineTime[y] = blank ? 1 / BLANK_RATE : 1 / lineRate;
+    }
+    let slow = 1, credit = 0, printedLines = 0, lastT = t0, fullSignals = 0;
+    const tick = () => {
+      const now = performance.now(); credit += (now - lastT) / 1000; lastT = now;
+      while (printedLines < H && credit >= lineTime[printedLines] * slow) { credit -= lineTime[printedLines] * slow; printedLines++; }
+    };
     let sent = 0, waits = 0, maxBuffered = 0;
-    // The printer's own "buffer full" signal overrides our estimate: assume it really holds ~32 KB,
-    // pause briefly and continue at a lower assumed speed.
+    // The printer's "buffer full" hint (AE 10) comes early, so react gently: assume the buffer is
+    // at our limit (not completely full) and continue ~10 % slower. No long pause – a long pause
+    // lets the printer run dry and end the job.
     onBufferFull = () => {
       tick();
       fullSignals++;
-      printedEst = Math.min(printedEst, sent - 32 * 1024);
-      rate *= 0.85;
-      holdUntil = performance.now() + 1500;
+      printedLines = Math.min(printedLines, Math.max(0, Math.floor((sent - BUF_LIMIT) / BPL)));
+      credit = 0;
+      slow /= 0.9;
     };
     for (let i = 0; i < buf.length; i += cs) {
       if (doneAt) break;
       for (;;) {
         tick();
-        const buffered = sent - printedEst;
-        if (performance.now() >= holdUntil && buffered + cs <= BUF_LIMIT) { maxBuffered = Math.max(maxBuffered, buffered + cs); break; }
+        const buffered = sent - printedLines * BPL;
+        // Near the end: if everything left fits in the printer's buffer, send it straight away
+        // so the printer never runs dry during the last lines / blank feed.
+        const finalStretch = buffered + (buf.length - sent) <= 30 * 1024;
+        if (finalStretch || buffered + cs <= BUF_LIMIT) { maxBuffered = Math.max(maxBuffered, buffered + cs); break; }
         waits++;
-        const wait = performance.now() < holdUntil ? holdUntil - performance.now() : ((buffered + cs - BUF_LIMIT) / rate) * 1000;
-        await sleep(Math.max(10, Math.min(300, wait)));
+        await sleep(Math.max(10, Math.min(200, lineTime[Math.min(H - 1, printedLines)] * slow * 1000)));
         if (doneAt) break;
       }
       if (doneAt) break;
@@ -819,11 +835,13 @@ async function doPrint() {
       $('prog').value = $('prog2').value = printPct = sent / buf.length;
     }
     onBufferFull = null;
-    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, final assumed print speed ${(rate / BPL).toFixed(1)} lines/s, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
+    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, final assumed print speed ${(lineRate / slow).toFixed(1)} lines/s (blank lines ${BLANK_RATE}), peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
     const secs = (performance.now() - t0) / 1000;
     log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
     if (doneAt) {
-      log(`⚠ Printer ended the job early, after about ${Math.floor(sent / BPL)} of ${H} lines had been sent. Data is arriving too slowly – try a bigger chunk size or a shorter delay.`);
+      const linesSent = Math.floor(sent / BPL);
+      if (linesSent >= current.h) log(`Printer finished during the blank feed (${linesSent} of ${H} lines sent) – the picture itself is complete ✓`);
+      else log(`⚠ Printer ended the job early, after about ${linesSent} of ${current.h} picture lines had been sent – it ran out of data. Send me this log.`);
     } else {
       await send(0xAD, [0x00]);
       try { await done; log(`Print complete ✓ (${((performance.now() - t0) / 1000).toFixed(1)} s)`); }
