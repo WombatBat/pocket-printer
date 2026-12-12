@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.22** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.23** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -57,6 +57,14 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - Advanced (link at the bottom): Experimental HD, dithering, dot-gain fix / Tone, exact dots + dot size, test sheet, status/battery, all print settings, log with "Copy log for Kacper", reset to defaults.
 - Errors are shown as messages above Print (no paper, refused, cut off, disconnected, no Web Bluetooth screen).
 - Decided: HD looks worse than the lo-fi 1-bit styles, so it's experimental. "What's new" stays until v1.0. Looks, themes and language come in a later stage.
+
+## v0.23: poster layouts
+
+- Layout chips: Single, Poster 2×2 / 3×3 / 4×4. The whole picture is processed at full poster size (so dithering runs continuously), then sliced into 384-dot-wide tiles, printed row by row from the top left, one job per tile.
+- **Window** mode: frame between tiles = 2 × paper margin (Advanced → "Paper margin per side", default 4.5 mm = 36 dots, **still to be measured**). The image part behind the frames isn't printed. Each tile job has M blank lines above and below the picture, so the frame is the same width on all sides. **Puzzle** mode: no gaps.
+- Cut marks: 2-line, 16-dot ticks at both edges of the print area at the start of each job; the last tile gets a closing mark.
+- Between tiles: 2.5 s pause (`TILE_PAUSE_MS`) and a head-temperature check (cool-down applies to 1-bit too for posters). Feed only after the last tile. "Stop after this tile" in the overlay (it also stops a cool-down wait right away).
+- Verified with a simulated printer; not yet printed on paper.
 
 ## Next steps (agreed plan)
 

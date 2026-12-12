@@ -85,7 +85,22 @@ progress{width:100%;height:8px;margin-top:10px}
     <button id="rot" class="sec" title="Rotate">↻</button>
     <input id="file" type="file" accept="image/*" class="hide">
   </div>
+  <div class="kv" style="margin:0 0 6px">Layout</div>
+  <div id="layoutChips" class="chips" style="margin-bottom:8px">
+    <button type="button" data-n="1">Single</button>
+    <button type="button" data-n="2">Poster 2×2</button>
+    <button type="button" data-n="3">3×3</button>
+    <button type="button" data-n="4">4×4</button>
+  </div>
+  <div id="gapBox" class="hide" style="margin-bottom:10px">
+    <div id="gapChips" class="chips">
+      <button type="button" data-g="window">Window (white frames)</button>
+      <button type="button" data-g="puzzle">Puzzle (no gaps)</button>
+    </div>
+    <p id="gapHint" class="hint"></p>
+  </div>
   <div id="styleBox" style="margin:0 0 8px">
+    <div class="kv" style="margin:0 0 6px">Style</div>
     <div id="styleChips" class="chips"></div>
     <p id="styleHint" class="hint"></p>
   </div>
@@ -105,13 +120,13 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <div id="toast" class="hide"></div>
 <button id="btnPrint" class="big" disabled>Print</button>
-<p id="coolMsg" class="hint" style="text-align:center;font-size:14px"></p>
-<button id="btnCancel" class="sec hide" style="width:100%">Cancel waiting</button>
 <progress id="prog" value="0" max="1" class="hide"></progress>
 <div id="printingOverlay" class="hide" style="position:fixed;inset:0;background:rgba(29,27,24,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10;padding:24px;text-align:center">
-  <div style="font-size:20px;font-weight:600">Printing…</div>
+  <div id="overlayTitle" style="font-size:20px;font-weight:600">Printing…</div>
   <div style="font-size:15px;max-width:320px">Keep this screen open until the print is finished. Switching apps or locking the phone pauses sending, and the print gets cut off.</div>
   <progress id="prog2" value="0" max="1" style="width:240px"></progress>
+  <div id="overlayMsg" class="hide" style="font-size:14px;max-width:320px;color:#f0d78c"></div>
+  <button id="btnStop" class="sec hide">Stop</button>
 </div>
 
 <button id="advToggle" class="link">Advanced ▾</button>
@@ -169,6 +184,7 @@ progress{width:100%;height:8px;margin-top:10px}
     <label><span>Wait until head ≤ (°C, 0 = off)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
     <label><span>Also wait in 1-bit mode</span><input id="coolAll" type="checkbox"></label>
     <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
+    <label><span>Paper margin per side (mm, posters)</span><input id="marginMm" type="number" min="0" max="10" step="0.5" value="4.5"></label>
     <p class="hint">If printing stops halfway or comes out garbled, lower the chunk size or raise the delay.</p>
   </section>
 
@@ -186,15 +202,13 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.22';
+const VERSION = 'v0.23';
 const CHANGES = [
-  'Simple layout: printer, preview, photo controls and Print – everything technical is under "Advanced" at the bottom',
-  'The preview stays on screen while you move sliders',
-  '"Connect printer" now always shows the full device list (pick MXW01)',
-  'Local contrast is now called "Sharpening" and works with every style (for styles it scales the style\'s own sharpening)',
-  'HD moved to Advanced → Experimental; test sheets moved to Advanced',
-  'Errors (no paper, cut-off print, no Bluetooth…) now show as messages above the Print button',
-  'New: "Copy log for Kacper" and "Reset everything to defaults" in Advanced'
+  'New: Poster layouts – spread one photo over 2×2, 3×3 or 4×4 prints',
+  'Window mode keeps the paper\'s white edges as frames (the picture continues behind them); Puzzle mode has no gaps',
+  'Each tile has small cut marks; tiles print one by one with a 2.5 s break and a head-temperature check before each',
+  '"Stop after this tile" while printing a poster; paper margin (default 4.5 mm per side) is under Advanced → Print settings',
+  'Fixed: the cool-down Cancel button was hidden behind the printing screen'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -245,7 +259,7 @@ function notify(msg, kind = 'info') {
 $('toast').onclick = () => $('toast').classList.add('hide');
 
 // ---------- settings persistence ----------
-const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd', 'coolTo'];
+const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd', 'coolTo', 'marginMm'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
   if ([14.5, 12, 13].includes(+s.rateHd)) s.rateHd = 15;   // v0.20: measured HD speed
@@ -774,41 +788,86 @@ function styledBits(g255, w, h, P, brightAdd, contrastF, n) {
   return bits;
 }
 
+// Poster: one photo spread over N×N prints. "window" keeps the paper's white side margins as
+// frames between the tiles (the picture continues behind them); "puzzle" has no gaps, so the
+// cut-out tiles fit together edge to edge.
+let layoutN = 1;
+let gapMode = (() => { try { return localStorage.getItem('pp-gap') || 'window'; } catch { return 'window'; } })();
+const TICK_H = 2, TICK_LEN = 16;   // cut marks: short lines at both edges of the print area
+
 function buildPhoto() {
+  const N = layoutN;
+  const M = N > 1 && gapMode === 'window' ? Math.round((+$('marginMm').value || 0) * 8) : 0; // paper margin per side, dots
+  const G = 2 * M;                                // frame between neighbouring tiles
+  const PW = N * W + (N - 1) * G;                 // width of the whole processed picture
   const odd = rot & 1;
   const sw = odd ? photo.naturalHeight : photo.naturalWidth;
   const sh = odd ? photo.naturalWidth : photo.naturalHeight;
-  const h = Math.max(1, Math.min(2400, Math.round(sh * W / sw)));
+  let h = Math.max(1, Math.round(sh * PW / sw)), th = h;
+  if (N > 1) { th = Math.max(40, Math.min(2400, Math.round((h - (N - 1) * G) / N))); h = N * th + (N - 1) * G; }
+  else h = th = Math.min(2400, h);
   const c = document.createElement('canvas');
-  c.width = W; c.height = h;
+  c.width = PW; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, h);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, PW, h);
   x.save();
-  x.translate(W / 2, h / 2);
+  x.translate(PW / 2, h / 2);
   x.rotate(rot * Math.PI / 2);
-  const dw = odd ? h : W, dh = odd ? W : h;
+  const dw = odd ? h : PW, dh = odd ? PW : h;
   x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
   x.restore();
-  const gray = grayOf(x, W, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
+  const gray = grayOf(x, PW, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
   const b = +$('bright').value + (pmode === 'hd' ? HD_BRIGHT : 0), ct = +$('contrast').value, n = +$('gain').value;
   const f = (259 * (ct + 255)) / (255 * (259 - ct));
+  let ink, hd = false;
   if (pmode === '1bit' && style !== 'standard') {
     // "Sharpening" scales the style's own local-contrast steps (1 = the style as designed).
     const v = STYLES[style].v, k = +$('detail').value;
     const P = { ...v, clarity: v.clarity * k, sharp: v.sharp * k, claheMix: Math.min(1, v.claheMix * k) };
-    return { ink: styledBits(gray, W, h, P, b / 255, f, n), h, hd: false };
+    ink = styledBits(gray, PW, h, P, b / 255, f, n);
+  } else {
+    const g = localContrast(gray, PW, h, +$('detail').value);
+    // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
+    // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
+    const lut = new Float32Array(256);
+    for (let v = 0; v < 256; v++) {
+      const adj = Math.max(0, Math.min(255, f * (v - 128) + 128 + b));
+      lut[v] = 255 * Math.pow(adj / 255, 1 / n);
+    }
+    for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
+    if (pmode === 'hd') { ink = quantizeHd(g, PW, h); hd = true; }
+    else ink = dither(g, PW, h, $('method').value);
   }
-  const g = localContrast(gray, W, h, +$('detail').value);
-  // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
-  // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
-  const lut = new Float32Array(256);
-  for (let v = 0; v < 256; v++) {
-    const adj = Math.max(0, Math.min(255, f * (v - 128) + 128 + b));
-    lut[v] = 255 * Math.pow(adj / 255, 1 / n);
+  if (N === 1) return { ink, w: W, h, hd };
+  return { ...sliceTiles(ink, PW, N, th, M, hd), ink: blankGaps(ink, PW, h, N, th, G), w: PW, h, hd, N, th, G };
+}
+// Preview of the poster: the parts hidden behind the frames are not printed, so blank them.
+function blankGaps(ink, PW, h, N, th, G) {
+  if (!G) return ink;
+  const out = new Uint8Array(ink);
+  for (let y = 0; y < h; y++) {
+    const inGapY = (y % (th + G)) >= th;
+    for (let xx = 0; xx < PW; xx++) if (inGapY || (xx % (W + G)) >= W) out[y * PW + xx] = 0;
   }
-  for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
-  if (pmode === 'hd') return { ink: quantizeHd(g, W, h), h, hd: true };
-  return { ink: dither(g, W, h, $('method').value), h, hd: false };
+  return out;
+}
+// One print job per tile, row by row from the top left. Each job starts with a cut mark; in
+// window mode M blank lines above and below the picture give the same white frame as the paper's
+// side margins. The last tile also gets the closing cut mark.
+function sliceTiles(ink, PW, N, th, M, hd) {
+  const tiles = [], mark = hd ? 15 : 1;
+  for (let r = 0; r < N; r++) for (let col = 0; col < N; col++) {
+    const last = r === N - 1 && col === N - 1;
+    const jh = TICK_H + M + th + M + (last ? TICK_H : 0);
+    const t = new Uint8Array(W * jh);
+    const tick = y0 => { for (let y = y0; y < y0 + TICK_H; y++) for (let xx = 0; xx < TICK_LEN; xx++) { t[y * W + xx] = mark; t[y * W + W - 1 - xx] = mark; } };
+    tick(0);
+    const x0 = col * (W + 2 * M), y0 = r * (th + 2 * M);
+    for (let y = 0; y < th; y++) t.set(ink.subarray((y0 + y) * PW + x0, (y0 + y) * PW + x0 + W), (TICK_H + M + y) * W);
+    if (last) tick(jh - TICK_H);
+    tiles.push({ ink: t, h: jh, hd });
+  }
+  return { tiles };
 }
 
 // ---------- preview ----------
@@ -822,22 +881,23 @@ function render() {
     $('dims').textContent = '';
     return;
   }
+  const cw = current.w || W;
   if (current.hd) {
     // HD: each pixel is a shade between paper and ink. "Paper look" uses the paper/ink colours
     // and smooth scaling; "Exact dots" shows the 16 raw grey levels, pixel for pixel.
     const paper = view === 'paper' ? [242, 241, 236] : [255, 255, 255];
     const inkC = view === 'paper' ? [38, 38, 42] : [0, 0, 0];
-    cv.width = W; cv.height = current.h;
+    cv.width = cw; cv.height = current.h;
     cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
-    const id = ctx.createImageData(W, current.h);
-    const sim = view === 'paper' && mode === 'photo' ? simulateHd(current.ink, W, current.h) : null;
+    const id = ctx.createImageData(cw, current.h);
+    const sim = view === 'paper' && mode === 'photo' ? simulateHd(current.ink, cw, current.h) : null;
     for (let i = 0; i < current.ink.length; i++) {
       const t = view === 'paper' ? (sim ? sim[i] : HD_DARK[current.ink[i]]) : current.ink[i] / 15;
       for (let ch = 0; ch < 3; ch++) id.data[i * 4 + ch] = paper[ch] + (inkC[ch] - paper[ch]) * t;
       id.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
-  } else if (view === 'paper') {
+  } else if (view === 'paper' && cw === W) {
     // Paper look: every dot drawn as a soft ellipse larger than its cell (taller along the feed),
     // dark grey ink on off-white paper, so neighbours merge like on the real print.
     const S = 3, d = +$('spread').value;
@@ -858,16 +918,26 @@ function render() {
     }
     ctx.fill();
   } else {
-    cv.width = W; cv.height = current.h;
-    cv.style.imageRendering = 'pixelated';
-    const id = ctx.createImageData(W, current.h);
+    // Exact dots, or a poster (too big for the dot-by-dot paper look; it gets scaled down anyway).
+    const paperC = view === 'paper' ? [242, 241, 236] : [255, 255, 255], inkC = view === 'paper' ? [38, 38, 42] : [0, 0, 0];
+    cv.width = cw; cv.height = current.h;
+    cv.style.imageRendering = view === 'paper' ? 'auto' : 'pixelated';
+    const id = ctx.createImageData(cw, current.h);
     for (let i = 0; i < current.ink.length; i++) {
-      const v = current.ink[i] ? 0 : 255;
-      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255;
+      const c = current.ink[i] ? inkC : paperC;
+      id.data[i * 4] = c[0]; id.data[i * 4 + 1] = c[1]; id.data[i * 4 + 2] = c[2]; id.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(id, 0, 0);
   }
-  $('dims').textContent = `Print size ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm${current.hd ? ' · HD' : ''}`;
+  if (current.tiles) {
+    // Outline every tile: the cut lines (puzzle) or the edge of each print inside its frame (window).
+    ctx.strokeStyle = 'rgba(210,85,58,.7)'; ctx.lineWidth = Math.max(2, cw / 300);
+    for (let r = 0; r < current.N; r++) for (let c = 0; c < current.N; c++)
+      ctx.strokeRect(c * (W + current.G), r * (current.th + current.G), W, current.th);
+    const mmW = (current.N * W + (current.N - 1) * current.G) / 8, mmH = current.h / 8;
+    $('dims').textContent = `Poster ${current.N}×${current.N} · ${current.tiles.length} prints · about ${Math.round(mmW / 10)} × ${Math.round(mmH / 10)} cm${current.G ? ' with frames' : ''}${current.hd ? ' · HD' : ''}`;
+  } else
+    $('dims').textContent = `Print size ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm${current.hd ? ' · HD' : ''}`;
 }
 let rq = 0;
 const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
@@ -965,110 +1035,121 @@ function setView(v) {
 $('viewPaper').onclick = () => setView('paper');
 $('viewDots').onclick = () => setView('dots');
 for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd', 'coolTo']) $(id).onchange = saveSettings;
+$('marginMm').onchange = () => { saveSettings(); if (layoutN > 1) render(); };
+const GAP_HINT = {
+  window: 'The white paper edges become frames, like looking through a window: the picture continues behind them. Cut along the small marks and hang the tiles with the same gaps.',
+  puzzle: 'No gaps: cut along the small marks and the edges of the print, and the tiles fit together like a puzzle.'
+};
+function updateLayoutUI() {
+  for (const bt of $('layoutChips').children) bt.classList.toggle('on', +bt.dataset.n === layoutN);
+  for (const bt of $('gapChips').children) bt.classList.toggle('on', bt.dataset.g === gapMode);
+  $('gapBox').classList.toggle('hide', layoutN === 1);
+  $('gapHint').textContent = GAP_HINT[gapMode];
+  $('btnPrint').textContent = layoutN > 1 ? `Print ${layoutN * layoutN} tiles` : 'Print';
+}
+$('layoutChips').onclick = e => {
+  const bt = e.target.closest('button'); if (!bt) return;
+  layoutN = +bt.dataset.n; updateLayoutUI(); render();
+};
+$('gapChips').onclick = e => {
+  const bt = e.target.closest('button'); if (!bt) return;
+  gapMode = bt.dataset.g;
+  try { localStorage.setItem('pp-gap', gapMode); } catch {}
+  updateLayoutUI(); render();
+};
+updateLayoutUI();
 
 // ---------- print ----------
 let cancelWait = false;
-$('btnCancel').onclick = () => { cancelWait = true; };
+const TILE_PAUSE_MS = 2500; // pause between poster tiles (at least 2 s)
 function setBusy(b) { busy = b; setConn(!!(dev && dev.gatt.connected)); $('prog').classList.toggle('hide', !b); }
 let wakeLock = null, printPct = 0;
 document.addEventListener('visibilitychange', () => {
   if (busy && document.hidden) log(`⚠ Page went to the background at ${Math.round(printPct * 100)}% – sending pauses, the print will likely be cut off.`);
 });
-async function doPrint() {
-  if (!current) { log('Nothing to print yet.'); notify('Choose a photo first.', 'info'); return; }
-  setBusy(true);
-  printPct = 0;
-  $('printingOverlay').classList.remove('hide');
-  try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { wakeLock = null; }
+// One print job: job = { ink (W wide, 0 = white), h, hd }. Resolves when the printer reports the
+// job finished; throws on any problem (err.userMsg, if set, is already shown to the user).
+async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
+  const hd = job.hd;
+  const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
+  const H = Math.max(90, job.h + Math.max(0, feed));
+  const buf = new Uint8Array(H * BPL);
+  for (let y = 0; y < job.h; y++) for (let x = 0; x < W; x++) {
+    const v = job.ink[y * W + x];
+    if (!v) continue;
+    if (hd) buf[y * BPL + (x >> 1)] |= v << ((x & 1) ? 0 : 4);   // left pixel in high nibble
+    else buf[y * BPL + (x >> 3)] |= 1 << (x & 7);                // leftmost pixel in bit 0
+  }
+
+  let s = await readStatus();
+  if (s.errFlag && !$('ignoreErr').checked) {
+    notify(printerProblem(s), 'bad');
+    const e = new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`); e.userMsg = true; throw e;
+  }
+
+  // Cool-down queue: a hot head prints darker, so wait until it is back below the limit.
+  const coolTo = +$('coolTo').value || 0;
+  if (coolTo > 0 && (hd || cool || $('coolAll').checked) && s.temp !== undefined && s.temp > coolTo) {
+    cancelWait = false;
+    const t0w = performance.now();
+    $('btnStop').classList.remove('hide');
+    log(`Head is ${s.temp} °C – waiting until it cools to ${coolTo} °C…`);
+    while (s.temp > coolTo) {
+      overlayMsg(`The printer is resting so ${label ? 'the next tile' : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round((performance.now() - t0w) / 1000)} s)`);
+      for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
+      if (cancelWait) { notify('Printing stopped.', 'info'); const e = new Error('cancelled while waiting for the head to cool'); e.userMsg = true; throw e; }
+      s = await readStatus();
+    }
+    if (jobCount === 1) $('btnStop').classList.add('hide');
+    log(`Head cooled to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
+  }
+  overlayMsg('');
+  log(`Starting print${label ? ' ' + label : ''}: head ${s.temp} °C, battery ${s.battery}%`);
+
+  const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, hd ? 0x02 : 0x00], 5000);
+  if (r[0] !== 0) { notify('The printer didn\'t accept the print. Check the paper, or turn it off and on, then try again.', 'bad'); const e = new Error('printer refused the print request (reply ' + hex(r) + ')'); e.userMsg = true; throw e; }
+
+  const cs = +$('chunk').value, dl = +$('delay').value || 0;
+  log(`Sending ${H} lines, ${hd ? 'HD 4-bit' : '1-bit'} (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
+  const t0 = performance.now();
+  // Listen for "print complete" from the start: the printer may end the job before all data arrived.
+  let doneAt = 0;
+  const done = waitFor(0xAA, 180000 + H * 100).then(p => { doneAt = performance.now(); return p; });
+  done.catch(() => {});
+  // Buffer-aware pacing: the page tracks how many lines the printer has probably finished and keeps
+  // the data still waiting in its buffer at or below BUF_LIMIT (the "buffer full" hint fires at ~20 KB).
+  // HD prints at roughly 14–15 lines/s whatever the darkness; blank lines print almost instantly.
+  const BUF_LIMIT = +$('bufLimit').value * 1024;
+  const lineRate = hd ? +$('rateHd').value : +$('rate1').value;
+  const BLANK_RATE = 80;
+  const lineTime = new Float32Array(H);
+  let darkSum = 0, darkLines = 0;
+  for (let y = 0; y < H; y++) {
+    let e = 0, any = false;
+    if (y < job.h) for (let x = 0; x < W; x++) { const v = job.ink[y * W + x]; if (v) { any = true; e += hd ? HD_PRINT[v] : 1; } }
+    e /= W;
+    if (!any) lineTime[y] = 1 / BLANK_RATE;
+    else if (hd) { lineTime[y] = 1 / lineRate; darkSum += e; darkLines++; }
+    else lineTime[y] = 1 / lineRate;
+  }
+  let slow = 1, credit = 0, printedLines = 0, lastT = t0, fullSignals = 0;
+  const tick = () => {
+    const now = performance.now(); credit += (now - lastT) / 1000; lastT = now;
+    while (printedLines < H && credit >= lineTime[printedLines] * slow) { credit -= lineTime[printedLines] * slow; printedLines++; }
+  };
+  let sent = 0, waits = 0, maxBuffered = 0;
+  // Printer's "buffer full" hint (AE 10): brake briefly, keep the speed model. Slowing down for
+  // good made light photos run dry; ignoring it overflowed dark ones.
+  let holdUntil = 0;
+  onBufferFull = () => {
+    tick();
+    fullSignals++;
+    printedLines = Math.min(printedLines, Math.max(0, Math.floor((sent - BUF_LIMIT) / BPL)));
+    credit = 0;
+    slow *= 1.03;
+    holdUntil = performance.now() + 700;
+  };
   try {
-    const hd = current.hd;
-    const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
-    const H = Math.max(90, current.h + Math.max(0, +$('feed').value || 0));
-    const buf = new Uint8Array(H * BPL);
-    for (let y = 0; y < current.h; y++) for (let x = 0; x < W; x++) {
-      const v = current.ink[y * W + x];
-      if (!v) continue;
-      if (hd) buf[y * BPL + (x >> 1)] |= v << ((x & 1) ? 0 : 4);   // left pixel in high nibble
-      else buf[y * BPL + (x >> 3)] |= 1 << (x & 7);                // leftmost pixel in bit 0
-    }
-
-    let s = await readStatus();
-    if (s.errFlag && !$('ignoreErr').checked) {
-      notify(printerProblem(s), 'bad');
-      throw new Error(`printer reports error ${s.err} (${ERR[s.err] || 'unknown'}). Tick "Ignore status errors" to try anyway.`);
-    }
-
-    // Cool-down queue: a hot head prints darker, so wait until it is back below the limit.
-    const coolTo = +$('coolTo').value || 0;
-    if (coolTo > 0 && (hd || $('coolAll').checked) && s.temp !== undefined && s.temp > coolTo) {
-      cancelWait = false;
-      $('btnCancel').classList.remove('hide');
-      const t0w = performance.now();
-      log(`Head is ${s.temp} °C – waiting until it cools to ${coolTo} °C…`);
-      while (s.temp > coolTo) {
-        $('coolMsg').textContent = `The printer is resting so the print doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round((performance.now() - t0w) / 1000)} s)`;
-        for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
-        if (cancelWait) { $('coolMsg').textContent = ''; $('btnCancel').classList.add('hide'); notify('Print cancelled.', 'info'); throw new Error('cancelled while waiting for the head to cool'); }
-        s = await readStatus();
-      }
-      $('coolMsg').textContent = '';
-      $('btnCancel').classList.add('hide');
-      log(`Head cooled to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
-    }
-    log(`Starting print: head ${s.temp} °C, battery ${s.battery}%`);
-
-    const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, hd ? 0x02 : 0x00], 5000);
-    if (r[0] !== 0) { notify('The printer didn\'t accept the print. Check the paper, or turn it off and on, then try again.', 'bad'); throw new Error('printer refused the print request (reply ' + hex(r) + ')'); }
-
-    const cs = +$('chunk').value, dl = +$('delay').value || 0;
-    log(`Sending ${H} lines, ${hd ? 'HD 4-bit' : '1-bit'} (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
-    const t0 = performance.now();
-    // Listen for "print complete" from the start: the printer may end the job before all data arrived.
-    let doneAt = 0;
-    const done = waitFor(0xAA, 180000 + H * 100).then(p => { doneAt = performance.now(); return p; });
-    done.catch(() => {});
-    // Buffer-aware pacing: the printer holds about 32 KB and prints at a fixed speed
-    // (measured: ~15.6 lines/s in HD, 30+ lines/s in 1-bit). Estimate how much is still waiting
-    // in its buffer and never let that exceed BUF_LIMIT, so nothing gets dropped.
-    const BUF_LIMIT = +$('bufLimit').value * 1024;
-    // Line-by-line print time model: blank lines (the feed, white margins) print almost instantly,
-    // image lines at the assumed speed. The page tracks how many lines the printer has probably
-    // finished and keeps the data still waiting in its buffer at or below BUF_LIMIT.
-    // Measured (12 Dec logs): HD prints at roughly 14–15 lines/s whatever the darkness, so assume a
-    // constant, slightly fast speed – running dry is fatal and silent, overflow is announced by the
-    // printer's "buffer full" hint (it fires at ~20 KB waiting). Blank lines print almost instantly.
-    const lineRate = hd ? +$('rateHd').value : +$('rate1').value;
-    const BLANK_RATE = 80;
-    const lineTime = new Float32Array(H);
-    let darkSum = 0, darkLines = 0;
-    for (let y = 0; y < H; y++) {
-      let e = 0, any = false;
-      if (y < current.h) for (let x = 0; x < W; x++) { const v = current.ink[y * W + x]; if (v) { any = true; e += hd ? HD_PRINT[v] : 1; } }
-      e /= W;
-      if (!any) lineTime[y] = 1 / BLANK_RATE;
-      else if (hd) { lineTime[y] = 1 / lineRate; darkSum += e; darkLines++; }
-      else lineTime[y] = 1 / lineRate;
-    }
-    let slow = 1, credit = 0, printedLines = 0, lastT = t0, fullSignals = 0;
-    const tick = () => {
-      const now = performance.now(); credit += (now - lastT) / 1000; lastT = now;
-      while (printedLines < H && credit >= lineTime[printedLines] * slow) { credit -= lineTime[printedLines] * slow; printedLines++; }
-    };
-    let sent = 0, waits = 0, maxBuffered = 0;
-    // The printer's "buffer full" hint (AE 10) comes early, so react gently: assume the buffer is
-    // at our limit (not completely full) and continue ~10 % slower. No long pause – a long pause
-    // lets the printer run dry and end the job.
-    // Printer's "buffer full" hint (AE 10): brake briefly, keep the speed model. Slowing down for
-    // good made light photos run dry; ignoring it overflowed dark ones.
-    let holdUntil = 0;
-    onBufferFull = () => {
-      tick();
-      fullSignals++;
-      printedLines = Math.min(printedLines, Math.max(0, Math.floor((sent - BUF_LIMIT) / BPL)));
-      credit = 0;
-      slow *= 1.03;
-      holdUntil = performance.now() + 700;
-    };
     for (let i = 0; i < buf.length; i += cs) {
       if (doneAt) break;
       for (;;) {
@@ -1086,25 +1167,61 @@ async function doPrint() {
       await writeTo(dataCh, buf.slice(i, i + cs));
       sent = Math.min(buf.length, i + cs);
       if (dl) await sleep(dl);
-      $('prog').value = $('prog2').value = printPct = sent / buf.length;
+      const p = sent / buf.length;
+      printPct = (jobIndex + p) / jobCount;
+      $('prog').value = $('prog2').value = printPct;
     }
-    onBufferFull = null;
-    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, speed ${lineRate} lines/s${slow !== 1 ? ` (braked ×${slow.toFixed(2)})` : ''}, mean line darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
-    const secs = (performance.now() - t0) / 1000;
-    log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
-    if (doneAt) {
-      const linesSent = Math.floor(sent / BPL);
-      if (linesSent >= current.h) { log(`Printer finished during the blank feed (${linesSent} of ${H} lines sent) – the picture itself is complete ✓`); notify('Printed ✓', 'ok'); }
-      else { log(`⚠ Printer ended the job early, after about ${linesSent} of ${current.h} picture lines had been sent – it ran out of data. Send me this log.`); notify('The print was cut off. Keep the app open while printing and try again. If it keeps happening: Advanced → Copy log for Kacper.', 'bad'); }
-    } else {
-      await send(0xAD, [0x00]);
-      try { await done; const ts = (performance.now() - t0) / 1000; log(`Print complete ✓ (${ts.toFixed(1)} s) – measured ≈${(current.h / ts).toFixed(1)} picture lines/s at mean darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}`); notify('Printed ✓', 'ok'); }
-      catch { log('No "print complete" message received – check whether it printed.'); notify('The printer didn\'t confirm the print – check whether it came out.', 'info'); }
+  } finally { onBufferFull = null; }
+  log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, speed ${lineRate} lines/s${slow !== 1 ? ` (braked ×${slow.toFixed(2)})` : ''}, mean line darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
+  const secs = (performance.now() - t0) / 1000;
+  log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
+  if (doneAt) {
+    const linesSent = Math.floor(sent / BPL);
+    if (linesSent >= job.h) { log(`Printer finished during the blank feed (${linesSent} of ${H} lines sent) – the picture itself is complete ✓`); return; }
+    log(`⚠ Printer ended the job early, after about ${linesSent} of ${job.h} picture lines had been sent – it ran out of data. Send me this log.`);
+    notify(`The print${label ? ` (${label})` : ''} was cut off. Keep the app open while printing and try again. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
+    const e = new Error('printer ended the job early'); e.userMsg = true; throw e;
+  }
+  await send(0xAD, [0x00]);
+  try { await done; const ts = (performance.now() - t0) / 1000; log(`Print complete ✓ (${ts.toFixed(1)} s) – measured ≈${(job.h / ts).toFixed(1)} picture lines/s at mean darkness ${darkLines ? (darkSum / darkLines).toFixed(2) : '–'}`); }
+  catch { log('No "print complete" message received – check whether it printed.'); }
+}
+
+let jobIndex = 0, jobCount = 1, stopAfterTile = false;
+function overlayMsg(t) { $('overlayMsg').textContent = t; $('overlayMsg').classList.toggle('hide', !t); }
+$('btnStop').onclick = () => {
+  cancelWait = true; stopAfterTile = true;
+  $('btnStop').disabled = true; $('btnStop').textContent = 'Stopping after this tile…';
+};
+async function doPrint() {
+  if (!current) { log('Nothing to print yet.'); notify('Choose a photo first.', 'info'); return; }
+  const tiles = current.tiles || [current];
+  const poster = !!current.tiles;
+  setBusy(true);
+  printPct = 0; jobIndex = 0; jobCount = tiles.length; stopAfterTile = false; cancelWait = false;
+  $('btnStop').disabled = false;
+  $('btnStop').textContent = poster ? 'Stop after this tile' : 'Stop';
+  $('btnStop').classList.toggle('hide', !poster); // single prints: Stop only appears while resting (below)
+  overlayMsg('');
+  $('printingOverlay').classList.remove('hide');
+  try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { wakeLock = null; }
+  try {
+    for (jobIndex = 0; jobIndex < tiles.length; jobIndex++) {
+      const label = poster ? `tile ${jobIndex + 1} of ${tiles.length}` : '';
+      $('overlayTitle').textContent = poster ? `Printing tile ${jobIndex + 1} of ${tiles.length}…` : 'Printing…';
+      if (jobIndex > 0) {
+        if (stopAfterTile) { notify(`Stopped after ${jobIndex} of ${tiles.length} tiles.`, 'info'); return; }
+        // Short break between tiles, so the paper settles and the head can shed some heat.
+        overlayMsg('Short break before the next tile…');
+        await sleep(TILE_PAUSE_MS);
+      }
+      await printJob(tiles[jobIndex], { feed: jobIndex === tiles.length - 1 ? +$('feed').value || 0 : 0, cool: poster, label });
     }
+    notify(poster ? `All ${tiles.length} tiles printed ✓ Cut along the small marks.` : 'Printed ✓', 'ok');
   } catch (err) {
     log('Print failed:', err.message);
-    if (!/cancelled|printer reports error|refused/.test(err.message)) // those already showed their own message
-      notify('Printing failed – the printer may have disconnected. Connect it again and retry. If it keeps happening: Advanced → Copy log for Kacper.', 'bad');
+    if (!err.userMsg)
+      notify(`Printing failed${poster ? ` at tile ${jobIndex + 1}` : ''} – the printer may have disconnected. Connect it again and retry. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
   } finally {
     onBufferFull = null;
     setBusy(false);
