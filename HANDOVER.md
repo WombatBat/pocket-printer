@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.38** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.39** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -102,6 +102,13 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - How it works: base CSS reads variables (`--panel`, `--btn`, `--sec`, `--acc`, `--accfg`, `--input`, `--r`, `--rb`, `--font`, `--stage`, `--warn*`, slider `--tk*`/`--th*`). `body.t-<id>` sets them and dresses things up; `body.win` adds window title bars to every section from its `data-t` attribute (Advanced sections get it from their h2). `setTheme(id)` rebuilds `#thead` (header) and `#tbar` (taskbar for void / Dear OS). Live header bits use `data-l` keys refreshed every second by `themeLive()` (clock, connection, battery, print count `pp-prints`, incremented by `themePrinted()` after a successful print).
 - Web fonts from Google Fonts (VT323, Silkscreen, Pixelify Sans, Titillium Web, DM Serif Display); without internet the themes fall back to system fonts.
 - Checked in headless Chrome at iPhone size (no horizontal overflow, no script errors); **not yet seen in Bluefy**.
+
+## v0.39: photo queue
+
+- The file input takes **several photos** (`multiple`). "Choose photos" (later "New photos") replaces the queue, **＋** appends; at most `Q_MAX` = 30. `queue` = `[{img, url, crop, rot}]`, `qIdx` = the one shown; the globals `photo` / `photoCrop` / `rot` mirror it (`qStore()` writes them back after ↻ / crop, `qShow(i)` switches). Each photo keeps its own crop and rotation; all other settings are shared.
+- With 2+ photos (Photo tab only) a strip under the preview shows ‹ thumbnails › (rotation shown, crop not), "Photo X of N" and **Remove**; swiping left/right on the preview also switches. The Print button says "Print N photos" (plus the tile count for posters).
+- Printing works like a poster: one job per photo (or per tile, when a poster layout is chosen: every photo becomes its own poster), each built only when its turn comes (`buildQueued(i)`). Single photos in a queue get cut marks and 2 mm (`Q_PAD`) white above and below (`markJob`), the last one the closing mark. 2.5 s pause and the head cool-down check between jobs, "Stop after this photo/tile", feed only after the last.
+- Checked in headless Chromium with a stubbed printer; **not yet on the iPhone/iPad or on paper** (multi-select in Bluefy's file picker still to be confirmed).
 
 ## Next steps (agreed plan)
 
