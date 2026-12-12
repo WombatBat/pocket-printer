@@ -197,8 +197,10 @@ progress{width:100%;height:8px;margin-top:10px}
   </div>
 
   <div id="cvObjRow" class="row sub hide">
+    <button id="cvTop" class="sec">Top</button>
     <button id="cvFwd" class="sec">Forward</button>
     <button id="cvBack" class="sec">Back</button>
+    <button id="cvBottom" class="sec">Bottom</button>
     <button id="cvDup" class="sec">Copy</button>
     <button id="cvDel" class="sec">Delete</button>
   </div>
@@ -363,11 +365,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.34';
+const VERSION = 'v0.35';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.35', ['Canvas: "Top" and "Bottom" buttons move a picture or text all the way to the front or back']],
   ['v0.34', ['Canvas: pictures can now blend like a double exposure – choose "Blend: Multiply" on a picture and its white parts let what\'s underneath show through']],
   ['v0.33', ['"What\'s new" now only shows what changed since you last looked']],
   ['v0.32', ['Long texts are no longer cut off at 50 cm: they print in parts of up to 50 cm, with a cool-down pause between the parts']],
@@ -2052,6 +2055,15 @@ $('cvRot90').onclick = () => {
 };
 $('cvFwd').onclick = () => cvMoveZ(1);
 $('cvBack').onclick = () => cvMoveZ(-1);
+$('cvTop').onclick = () => cvMoveEnd(1);
+$('cvBottom').onclick = () => cvMoveEnd(-1);
+function cvMoveEnd(d) {
+  const i = cvObjs.indexOf(cvSel);
+  if (i < 0 || i === (d > 0 ? cvObjs.length - 1 : 0)) return;
+  cvObjs.splice(i, 1);
+  if (d > 0) cvObjs.push(cvSel); else cvObjs.unshift(cvSel);
+  cvCommit(); cvUpdate(true);
+}
 function cvMoveZ(d) {
   const i = cvObjs.indexOf(cvSel), j = i + d;
   if (i < 0 || j < 0 || j >= cvObjs.length) return;
