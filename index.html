@@ -357,17 +357,22 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.32';
-const CHANGES = [
-  'Long texts are no longer cut off at 50 cm: they print in parts of up to 50 cm, with a cool-down pause between the parts',
-  'The B / I / U buttons now sit right under the text box, so they stay reachable while the keyboard is open',
-  'Bold, italic and underline for single words: select them and tap B, I or U. The text box shows markers (**bold**, //italic//, __underlined__), the preview shows the real formatting',
-  'The printer now rests until its head has cooled down before every print, not only HD and posters (can be switched off under Advanced)',
-  'Text on the canvas can have an outline in the opposite colour (white letters get a black edge and the other way round), with adjustable width',
-  'New Canvas tab: put a photo, text, emojis and your own drawing together on one print',
-  'Drag to move; pinch with two fingers (or use the orange corner) to resize and turn. Things can hang over the edge',
-  'Add more pictures as stickers – pictures with a transparent background stay see-through',
-  'Each picture and text has its own look. The canvas is kept on this device, with undo and redo'
+const VERSION = 'v0.33';
+// What's new: one entry per version, newest first. The banner shows only the entries newer than the
+// version this device last confirmed (pp-seen-version), so nothing already seen comes back.
+// When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
+const CHANGELOG = [
+  ['v0.33', ['"What\'s new" now only shows what changed since you last looked']],
+  ['v0.32', ['Long texts are no longer cut off at 50 cm: they print in parts of up to 50 cm, with a cool-down pause between the parts']],
+  ['v0.31', ['The B / I / U buttons now sit right under the text box, so they stay reachable while the keyboard is open']],
+  ['v0.30', ['Bold, italic and underline for single words: select them and tap B, I or U. The text box shows markers (**bold**, //italic//, __underlined__), the preview shows the real formatting']],
+  ['v0.29', ['The printer now rests until its head has cooled down before every print, not only HD and posters (can be switched off under Advanced)']],
+  ['v0.28', ['Text on the canvas can have an outline in the opposite colour (white letters get a black edge and the other way round), with adjustable width']],
+  ['v0.27', ['New Canvas tab: put a photo, text, emojis and your own drawing together on one print',
+    'Drag to move; pinch with two fingers (or use the orange corner) to resize and turn. Things can hang over the edge',
+    'Add more pictures as stickers – pictures with a transparent background stay see-through',
+    'Each picture and text has its own look. The canvas is kept on this device, with undo and redo']],
+  ['v0.26', ['Fixed: upright (portrait) photos sometimes showed a blank preview even though they printed fine']]
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -2376,7 +2381,13 @@ let seen = null;
 try { seen = localStorage.getItem('pp-seen-version'); } catch {}
 if (seen !== VERSION) {
   $('newsTitle').textContent = `Updated to ${VERSION} – what's new:`;
-  $('newsList').innerHTML = CHANGES.map(c => `<li>${c}</li>`).join('');
+  // Versions are compared as numbers (v0.9 < v0.10). Never seen anything → only this version's news.
+  const num = v => (String(v || '').match(/\d+/g) || []).map(Number);
+  const newer = (a, b) => { const x = num(a), y = num(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  const fresh = seen ? CHANGELOG.filter(([v]) => newer(v, seen)) : CHANGELOG.slice(0, 1);
+  const many = fresh.length > 1;
+  if (many) $('newsTitle').textContent = `Updated to ${VERSION} – new since ${seen}:`;
+  $('newsList').innerHTML = fresh.flatMap(([v, items]) => items.map(c => `<li>${many ? `<b>${v}</b> ` : ''}${c}</li>`)).join('');
   $('news').classList.remove('hide');
 }
 $('newsClose').onclick = () => {

@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.32** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.33** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -101,6 +101,6 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 
 ## Workflow notes
 
-- When an update is uploaded, bump `VERSION` and `CHANGES` at the top of the script, so the banner confirms that Bluefy has reloaded the new version.
+- When an update is uploaded, bump `VERSION` and add a **new entry at the top of `CHANGELOG`** (one entry per version; don't edit or merge older ones). The "What's new" banner shows only entries newer than the version this device last confirmed (`pp-seen-version`), grouped with version labels if several were missed; a first visit shows only the newest entry. The banner also confirms that Bluefy has reloaded the new version.
 - Upload `index.html` via GitHub web upload to `main`. Pages redeploys in about a minute.
 - When something fails, ask for the **Copy log** output: it contains every byte exchanged with the printer and the pacing summary.
