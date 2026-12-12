@@ -22,6 +22,8 @@ label{display:flex;justify-content:space-between;gap:10px;align-items:center;mar
 label span:first-child{white-space:nowrap}
 #photoCtl label{margin:4px 0}
 #photoCtl select{flex:1;min-width:0}
+textarea{width:100%;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg);resize:vertical}
+#textCtl label{margin:4px 0}
 input[type=range]{flex:1;min-width:0}
 select,input[type=number]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
 .val{font-variant-numeric:tabular-nums;min-width:44px;text-align:right;color:var(--mut);font-size:13px}
@@ -78,6 +80,26 @@ progress{width:100%;height:8px;margin-top:10px}
 </div>
 
 <div id="testNote" class="warn hide">Showing a test sheet. <button id="backToPhoto" class="sec" style="padding:4px 10px;font-size:13px;margin-left:6px">Back to photo</button></div>
+
+<div id="kindTabs" class="tabs">
+  <button id="tabPhoto">Photo</button>
+  <button id="tabText" class="sec">Text</button>
+</div>
+
+<section id="textCtl" class="hide">
+  <textarea id="txt" rows="4" placeholder="Type something… emojis work too 🎄"></textarea>
+  <div class="kv" style="margin:8px 0 6px">Font</div>
+  <div id="fontChips" class="chips"></div>
+  <label style="margin-top:10px"><span>Size</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
+  <div class="chips">
+    <button type="button" id="boldChip" style="font-weight:700">B</button>
+    <span id="alignChips" class="chips">
+      <button type="button" data-a="left">Left</button>
+      <button type="button" data-a="center">Centre</button>
+      <button type="button" data-a="right">Right</button>
+    </span>
+  </div>
+</section>
 
 <section id="photoCtl">
   <div class="row" style="margin-bottom:10px">
@@ -202,13 +224,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.23';
+const VERSION = 'v0.24';
 const CHANGES = [
-  'New: Poster layouts – spread one photo over 2×2, 3×3 or 4×4 prints',
-  'Window mode keeps the paper\'s white edges as frames (the picture continues behind them); Puzzle mode has no gaps',
-  'Each tile has small cut marks; tiles print one by one with a 2.5 s break and a head-temperature check before each',
-  '"Stop after this tile" while printing a poster; paper margin (default 4.5 mm per side) is under Advanced → Print settings',
-  'Fixed: the cool-down Cancel button was hidden behind the printing screen'
+  'New: Text mode (tab above the controls) – type text with emojis and print it',
+  '7 fonts, size, bold and left / centre / right alignment',
+  'Words wrap to the next line as a whole; a word longer than a full line continues on the next line',
+  'Emojis are dithered like small photos, so they keep their shading'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -870,14 +891,120 @@ function sliceTiles(ink, PW, N, th, M, hd) {
   return { tiles };
 }
 
+// ---------- text ----------
+// System fonts only (works offline); iOS has the named ones, other systems fall back.
+const FONTS = {
+  sans:    ['Sans', 'system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'],
+  rounded: ['Rounded', 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif'],
+  serif:   ['Serif', 'Georgia, "Times New Roman", serif'],
+  elegant: ['Elegant', 'Didot, "Bodoni 72", "Bodoni MT", Georgia, serif'],
+  type:    ['Typewriter', '"American Typewriter", "Courier New", Courier, monospace'],
+  hand:    ['Handwriting', '"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive'],
+  marker:  ['Marker', '"Marker Felt", "Chalkboard SE", "Comic Sans MS", fantasy']
+};
+const txt = { t: '', font: 'sans', size: 40, bold: false, align: 'left' };
+try { Object.assign(txt, JSON.parse(localStorage.getItem('pp-text') || '{}')); } catch {}
+if (!FONTS[txt.font]) txt.font = 'sans';
+const saveText = () => { try { localStorage.setItem('pp-text', JSON.stringify(txt)); } catch {} };
+const TEXT_PAD = 8;
+const EMOJI_CONTRAST = 1.6, EMOJI_BRIGHT = -40, EMOJI_GAMMA = 1.4;   // dots kept free at the left and right edge
+const graphemeSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const graphemes = s => graphemeSeg ? Array.from(graphemeSeg.segment(s), x => x.segment) : Array.from(s);
+const isEmoji = g => /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(g);
+
+// Greedy word wrap: words move to the next line as a whole; a word wider than a full line is
+// split between characters and continues on the next line. Typed line breaks are kept.
+function wrapText(text, maxW, wid) {
+  const lines = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/ +/)) {
+      const cand = line ? line + ' ' + word : word;
+      if (wid(cand) <= maxW) { line = cand; continue; }
+      if (line) lines.push(line);
+      line = '';
+      if (wid(word) <= maxW) { line = word; continue; }
+      for (const g of graphemes(word)) {
+        if (line && wid(line + g) > maxW) { lines.push(line); line = g; }
+        else line += g;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+// Letters are drawn black and thresholded (crisp edges); emojis are drawn on a separate layer
+// in colour and dithered like a small photo, so they keep their shading instead of turning black.
+function buildText() {
+  if (!txt.t.trim()) return null;
+  const size = txt.size, lh = Math.round(size * 1.25);
+  const font = `${txt.bold ? '700' : '400'} ${size}px ${FONTS[txt.font][1]}`;
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = font;
+  const wid = s => meas.measureText(s).width;
+  const lines = wrapText(txt.t, W - 2 * TEXT_PAD, wid);
+  const h = Math.min(4000, 2 * TEXT_PAD + lines.length * lh);
+  const layer = () => {
+    const c = document.createElement('canvas'); c.width = W; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, h);
+    x.font = font; x.textBaseline = 'middle'; x.fillStyle = '#000';
+    return x;
+  };
+  const tx = layer(), ex = layer();
+  lines.forEach((line, i) => {
+    const lw = wid(line), y = TEXT_PAD + i * lh + lh / 2;
+    let x = txt.align === 'center' ? (W - lw) / 2 : txt.align === 'right' ? W - TEXT_PAD - lw : TEXT_PAD;
+    // Walk the line in runs of plain text / emoji, each drawn on its own layer.
+    let run = '', runEmoji = false;
+    const flush = () => { if (!run) return; (runEmoji ? ex : tx).fillText(run, x, y); x += wid(run); run = ''; };
+    for (const g of graphemes(line)) {
+      const e = isEmoji(g);
+      if (run && e !== runEmoji) flush();
+      runEmoji = e; run += g;
+    }
+    flush();
+  });
+  const tg = grayOf(tx, W, h);
+  const eg = grayOf(ex, W, h);
+  // Emojis are mostly bright mid-tones: a gentler dot-gain fix plus extra contrast keeps them readable.
+  for (let i = 0; i < eg.length; i++) {
+    if (eg[i] >= 254) continue;                                  // paper stays white
+    const v = Math.max(0, Math.min(255, (eg[i] - 128) * EMOJI_CONTRAST + 128 + EMOJI_BRIGHT));
+    eg[i] = 255 * Math.pow(v / 255, 1 / EMOJI_GAMMA);
+  }
+  const ink = dither(eg, W, h, 'atkinson');
+  for (let i = 0; i < ink.length; i++) if (tg[i] < 128) ink[i] = 1;
+  return { ink, w: W, h, hd: false };
+}
+$('fontChips').innerHTML = Object.entries(FONTS).map(([k, [name, stack]]) => `<button type="button" data-f="${k}" style='font-family:${stack}'>${name}</button>`).join('');
+function updateTextUI() {
+  $('txt').value = txt.t;
+  for (const bt of $('fontChips').children) bt.classList.toggle('on', bt.dataset.f === txt.font);
+  for (const bt of $('alignChips').children) bt.classList.toggle('on', bt.dataset.a === txt.align);
+  $('boldChip').classList.toggle('on', txt.bold);
+  $('tsize').value = txt.size;
+  $('tsizeV').textContent = `${(txt.size / 8).toFixed(1)} mm`;
+}
+$('txt').oninput = () => { txt.t = $('txt').value; saveText(); renderSoon(); };
+$('fontChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.font = bt.dataset.f; saveText(); updateTextUI(); render(); };
+$('alignChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.align = bt.dataset.a; saveText(); updateTextUI(); render(); };
+$('boldChip').onclick = () => { txt.bold = !txt.bold; saveText(); updateTextUI(); render(); };
+$('tsize').oninput = () => { txt.size = +$('tsize').value; saveText(); updateTextUI(); renderSoon(); };
+$('tabPhoto').onclick = () => setMode('photo');
+$('tabText').onclick = () => setMode('text');
+updateTextUI();
+
 // ---------- preview ----------
 function render() {
-  current = mode === 'test' ? (pmode === 'hd' ? buildHdTestSheet() : buildTestSheet()) : (photo ? buildPhoto() : null);
+  current = mode === 'test' ? (pmode === 'hd' ? buildHdTestSheet() : buildTestSheet())
+    : mode === 'text' ? buildText()
+    : (photo ? buildPhoto() : null);
   const cv = $('preview'), ctx = cv.getContext('2d');
   if (!current) {
     cv.width = W; cv.height = 80;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 80);
-    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Choose a photo', W / 2, 44);
+    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Type some text' : 'Choose a photo', W / 2, 44);
     $('dims').textContent = '';
     return;
   }
@@ -945,7 +1072,12 @@ const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(
 function setMode(m) {
   mode = m;
   $('photoCtl').classList.toggle('hide', m !== 'photo');
+  $('textCtl').classList.toggle('hide', m !== 'text');
+  $('kindTabs').classList.toggle('hide', m === 'test');
+  $('tabPhoto').classList.toggle('sec', m !== 'photo');
+  $('tabText').classList.toggle('sec', m !== 'text');
   $('testNote').classList.toggle('hide', m !== 'test');
+  updateLayoutUI();
   $('btnTest').textContent = m === 'test' ? 'Back to photo' : 'Show test sheet';
   render();
 }
@@ -1045,7 +1177,7 @@ function updateLayoutUI() {
   for (const bt of $('gapChips').children) bt.classList.toggle('on', bt.dataset.g === gapMode);
   $('gapBox').classList.toggle('hide', layoutN === 1);
   $('gapHint').textContent = GAP_HINT[gapMode];
-  $('btnPrint').textContent = layoutN > 1 ? `Print ${layoutN * layoutN} tiles` : 'Print';
+  $('btnPrint').textContent = layoutN > 1 && mode === 'photo' ? `Print ${layoutN * layoutN} tiles` : 'Print';
 }
 $('layoutChips').onclick = e => {
   const bt = e.target.closest('button'); if (!bt) return;

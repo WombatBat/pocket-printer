@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.23** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.24** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -65,6 +65,13 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - Cut marks: 2-line, 16-dot ticks at both edges of the print area at the start of each job; the last tile gets a closing mark.
 - Between tiles: 2.5 s pause (`TILE_PAUSE_MS`) and a head-temperature check (cool-down applies to 1-bit too for posters). Feed only after the last tile. "Stop after this tile" in the overlay (it also stops a cool-down wait right away).
 - Verified with a simulated printer; not yet printed on paper.
+
+## v0.24: text mode
+
+- Photo / Text tabs above the controls. Text: textarea, 7 system-font chips (Sans, Rounded, Serif, Elegant, Typewriter, Handwriting, Marker – the named fonts exist on iOS, other systems fall back), size 14–160 dots (shown in mm), bold, left/centre/right. Settings and text are remembered (`pp-text`).
+- Greedy word wrap at spaces, typed line breaks kept; a word wider than a full line is split between characters (grapheme-aware via `Intl.Segmenter`, so emoji sequences aren't torn apart).
+- Two layers: letters are drawn black and thresholded (crisp); emojis are drawn in colour on their own layer and Atkinson-dithered after a contrast boost (`EMOJI_CONTRAST 1.6, EMOJI_BRIGHT -40, EMOJI_GAMMA 1.4`). Tested with Noto emoji; Apple emoji may need retuning.
+- Text is always 1-bit and single (no poster).
 
 ## Next steps (agreed plan)
 
