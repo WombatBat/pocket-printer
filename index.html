@@ -152,15 +152,15 @@ progress{width:100%;height:8px;margin-top:10px}
 
   <div id="cvPaneText" class="hide">
     <textarea id="cvTxt" rows="2" placeholder="Type text… an emoji on its own makes a sticker 🎄"></textarea>
-    <p class="hint" style="margin:2px 0 0">Select words and tap B, I or U below. They get markers: **bold**, //italic//, __underlined__.</p>
-    <div id="cvFonts" class="chips" style="margin-top:8px"></div>
-    <label style="margin-top:10px"><span>Size</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
-    <div class="chips">
-      <span class="chips fmt">
+  <div class="chips fmt" style="margin-top:6px">
       <button type="button" id="cvFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
       <button type="button" id="cvFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
       <button type="button" id="cvFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
-    </span>
+  </div>
+    <p class="hint" style="margin:4px 0 0">Select words and tap B, I or U. The box shows markers (**bold**, //italic//, __underlined__); the preview shows the formatting.</p>
+    <div id="cvFonts" class="chips" style="margin-top:8px"></div>
+    <label style="margin-top:10px"><span>Size</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
+    <div class="chips">
       <span id="cvAlign" class="chips">
         <button type="button" data-a="left">Left</button>
         <button type="button" data-a="center">Centre</button>
@@ -200,16 +200,16 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <section id="textCtl" class="hide">
   <textarea id="txt" rows="4" placeholder="Type something… emojis work too 🎄"></textarea>
-  <p class="hint" style="margin:2px 0 0">Select words and tap B, I or U below. They get markers: **bold**, //italic//, __underlined__.</p>
+  <div class="chips fmt" style="margin-top:6px">
+      <button type="button" id="tFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
+      <button type="button" id="tFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
+      <button type="button" id="tFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
+  </div>
+  <p class="hint" style="margin:4px 0 0">Select words and tap B, I or U. The box shows markers (**bold**, //italic//, __underlined__); the preview shows the formatting.</p>
   <div class="kv" style="margin:8px 0 6px">Font</div>
   <div id="fontChips" class="chips"></div>
   <label style="margin-top:10px"><span>Size</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
   <div class="chips">
-    <span class="chips fmt">
-      <button type="button" id="tFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
-      <button type="button" id="tFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
-      <button type="button" id="tFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
-    </span>
     <span id="alignChips" class="chips">
       <button type="button" data-a="left">Left</button>
       <button type="button" data-a="center">Centre</button>
@@ -356,8 +356,9 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.30';
+const VERSION = 'v0.31';
 const CHANGES = [
+  'The B / I / U buttons now sit right under the text box, so they stay reachable while the keyboard is open',
   'Bold, italic and underline for single words: select them and tap B, I or U. The text box shows markers (**bold**, //italic//, __underlined__), the preview shows the real formatting',
   'The printer now rests until its head has cooled down before every print, not only HD and posters (can be switched off under Advanced)',
   'Text on the canvas can have an outline in the opposite colour (white letters get a black edge and the other way round), with adjustable width',
