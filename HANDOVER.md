@@ -1,0 +1,66 @@
+# Pocket Printer – handover notes
+
+State as of **v0.21** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+
+## Purpose
+
+A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken with a Kodak Charmera, transferred to her iPhone/iPad) on an **MXW01** Bluetooth thermal printer, sold as an AgoDeo set; its official app is Fun Print. It runs in **Bluefy** on iOS, because iOS Safari has no Web Bluetooth. Chrome/Edge on desktop work too.
+
+## Hardware facts (measured on the real printer)
+
+| Fact | Value / finding |
+|---|---|
+| BLE name | `MXW01` (no service UUID in the advertisement, so the picker uses a name-prefix filter, with a "show all devices" fallback) |
+| Service / characteristics | `AE30`: `AE01` control (write), `AE02` notify, `AE03` data (write without response) |
+| Packet | `22 21 <cmd> 00 <lenLo> <lenHi> <payload> <crc8(payload), poly 0x07> FF` |
+| Print width | 384 dots, 8 dots/mm (48 mm), aspect 1:1 (20×20 mm square measured within 1 mm) |
+| 1-bit data | 48 bytes/line, **bit 0 = leftmost pixel**, 1 = black |
+| HD (4-bit) data | 192 bytes/line, **high nibble = left pixel**, value 0 = white … 15 = black; print request mode byte `0x02` (1-bit = `0x00`) |
+| Print request | `A9` payload `[lines lo, lines hi, 0x30, mode]`, reply payload `00` = OK; minimum 90 lines |
+| End of data | `AD 00`, then the printer sends `AA` when finished |
+| Intensity `A2` | **Ignored**: 0, 93, 140, 201 and 255 all print identically. Not sent any more. |
+| Status `A1` | Reply payload: `[0]` state (1 = printing), `[3]` battery %, `[4]` head °C, `[6]` error flag, `[7]` error code. Also sent unprompted about every 5–7 s while printing. Bytes `[8..9]` vary (0x00b8 … 0x011a), meaning unknown. |
+| `AE 10` | Unprompted "buffer filling" hint. Fires when about **20 KB** is waiting (well before data is lost) and repeats about once a second. |
+| Buffer | Holds about 32 KB. The printer starts printing while data is still arriving. If it runs dry for a moment it **ends the job silently** (sends `AA` early). |
+| Speed | 1-bit: about 35–40 lines/s. HD: about **14–15 lines/s regardless of darkness** (a darkness-based model was tried in v0.19 and was wrong). Blank lines print almost instantly. |
+| Head heat | HD heats the head from about 25 to 47 °C within one print. Battery drops about 8% per HD print even while charging. |
+| iOS / Bluefy | Writes with 0 ms delay get **silently dropped**. 182-byte chunks with 15 ms delay are reliable. If the page goes to the background or the screen locks, sending stalls and the print gets cut off. |
+
+## Image findings
+
+- **1-bit dot gain:** dots spread a lot, so mid-tones print much darker than a naive dither. Fixed by a gamma of 1/n on lightness before dithering, with **n = 2.5** (the "Dot-gain fix"). Paper-look preview: each dot is drawn at **1.5×** size, taller along the feed.
+- **HD printed darkness per level**, measured from a photographed wedge (`HD_PRINT`): `0,0,0,.10,.22,.33,.39,.49,.56,.63,.71,.87,.96,.96,.96,.96`. Levels **1–2 print white**, so they're skipped. **5 ≈ 6**, and **12–15 are the same black**.
+- **HD heat build-up:** in large dark areas everything prints darker than on the wedge. It's modelled with a running average of the energy of recent lines (`HEAT_START .4, GAIN 3, MAX .6`), used by both the quantizer and the preview.
+- **HD defaults:** Green colour filter, local contrast 1.0, Tone 1.5. **1-bit defaults:** Orange filter, local contrast 0.6, dot-gain fix 2.5.
+- **Colour filters** (B&W channel mix) matter a lot: skin and blue sky have nearly the same luminance.
+- The preview is now trustworthy for choosing settings. The remaining small difference is paper texture and head streaks.
+
+## Transfer / pacing (current design)
+
+- The page tracks how many lines the printer has probably finished. Blank lines take 1/80 s, HD lines 1/15 s, 1-bit lines 1/30 s. It keeps about **16 KB** waiting, below the 20 KB hint threshold.
+- On `AE 10` it brakes for 0.7 s and continues about 3% slower. A permanent slowdown made light photos run dry.
+- Near the end, once everything left fits (≤ 24 KB and no hint seen yet), it sends the rest in one go.
+- **Cool-down queue:** HD waits until the head is ≤ 35 °C before starting.
+- **While printing:** a full-screen overlay, a screen wake lock, and a log warning if the page goes to the background.
+- Verified in a simulator (printer at 11–17.5 lines/s: no data lost, complete prints) and on the real printer ("solved").
+
+## Features in v0.21
+
+- Test sheets for 1-bit and HD, and a Photo tab with auto-rotation (landscape turned to fill the strip), ↺ ↻, brightness, contrast, colour filter, local contrast, dot-gain fix / tone.
+- Print modes: Standard 1-bit and HD 4-bit.
+- 1-bit **styles** ported from the "Termolab" artifact: Standard, Engraving, Soft photo, Newspaper, Game Boy, Comic, Negative (CLAHE, bilateral denoise, levels, clarity/sharpening, posterisation, contours, 11 dithering kernels). Clustered and solid styles use a weaker dot-gain fix (`dg`). **Not yet checked on paper.**
+- A "What's new" banner and version label, and a log with a Copy button.
+
+## Next steps (agreed plan)
+
+1. Print-check the new 1-bit styles.
+2. Crop and zoom.
+3. Text, frames and photo-booth strips (personal touches for the sister).
+4. A simple interface for the sister, with the technical settings in a hidden developer menu.
+5. Home-screen install and automatic reconnection to the printer.
+
+## Workflow notes
+
+- When an update is uploaded, bump `VERSION` and `CHANGES` at the top of the script, so the banner confirms that Bluefy has reloaded the new version.
+- Upload `index.html` via GitHub web upload to `main`. Pages redeploys in about a minute.
+- When something fails, ask for the **Copy log** output: it contains every byte exchanged with the printer and the pacing summary.
