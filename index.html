@@ -240,10 +240,9 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.25';
+const VERSION = 'v0.26';
 const CHANGES = [
-  'Text mode: when your text has emojis, an "Emoji look" box appears with the photo options – style, brightness, contrast, sharpening and colour filter',
-  'Emoji settings are separate from the photo settings; "Reset" brings back the default emoji look'
+  'Fixed: upright (portrait) photos sometimes showed a blank preview even though they printed fine'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -852,6 +851,7 @@ function buildPhoto() {
   x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
   x.restore();
   const gray = grayOf(x, PW, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
+  c.width = c.height = 0;                         // free it now: iOS caps total canvas memory
   const hd = pmode === 'hd';
   const ink = toneAndDither(gray, PW, h, {
     style: hd ? 'standard' : style, hd, method: $('method').value, n: +$('gain').value,
@@ -1077,23 +1077,48 @@ function render() {
   } else if (view === 'paper' && cw === W) {
     // Paper look: every dot drawn as a soft ellipse larger than its cell (taller along the feed),
     // dark grey ink on off-white paper, so neighbours merge like on the real print.
+    // Stamped straight into pixels: one canvas path with 100k+ ellipses (a tall print) makes
+    // Safari/WebKit (Bluefy) silently give up and leave the whole preview blank.
     const S = 3, d = +$('spread').value;
-    cv.width = W * S; cv.height = current.h * S;
+    const PW = W * S, PH = current.h * S;
+    cv.width = PW; cv.height = PH;
     cv.style.imageRendering = 'auto';
-    ctx.fillStyle = '#f2f1ec'; ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = '#26262a';
-    const rx = S * d * 0.45, ry = S * d * 0.55;
-    ctx.beginPath();
+    const rx = S * d * 0.45, ry = S * d * 0.55, c0 = S / 2;
+    // Stamp: antialiased coverage (0–255, 4×4 samples per pixel) around one dot's cell.
+    const ex = Math.ceil(rx), ey = Math.ceil(ry), sw = S + 2 * ex, sh = S + 2 * ey;
+    const stamp = [];
+    for (let oy = -ey; oy < S + ey; oy++) for (let ox = -ex; ox < S + ex; ox++) {
+      let n = 0;
+      for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+        const u = (ox + (sx + 0.5) / 4 - c0) / rx, v = (oy + (sy + 0.5) / 4 - c0) / ry;
+        if (u * u + v * v <= 1) n++;
+      }
+      if (n) stamp.push(ox, oy, Math.round(n * 255 / 16));
+    }
+    const cov = new Uint8Array(PW * PH);
     for (let y = 0; y < current.h; y++) {
-      const cy = (y + 0.5) * S, row = y * W;
+      const row = y * W, by = y * S;
       for (let xx = 0; xx < W; xx++) {
         if (!current.ink[row + xx]) continue;
-        const cx = (xx + 0.5) * S;
-        ctx.moveTo(cx + rx, cy);
-        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        const bx = xx * S;
+        for (let k = 0; k < stamp.length; k += 3) {
+          const px = bx + stamp[k], py = by + stamp[k + 1];
+          if (px < 0 || py < 0 || px >= PW || py >= PH) continue;
+          const i = py * PW + px;
+          if (stamp[k + 2] > cov[i]) cov[i] = stamp[k + 2];
+        }
       }
     }
-    ctx.fill();
+    const paperC = [242, 241, 236], inkC = [38, 38, 42];
+    const id = ctx.createImageData(PW, PH), px = id.data;
+    for (let i = 0; i < cov.length; i++) {
+      const t = cov[i] / 255, j = i * 4;
+      px[j] = paperC[0] + (inkC[0] - paperC[0]) * t;
+      px[j + 1] = paperC[1] + (inkC[1] - paperC[1]) * t;
+      px[j + 2] = paperC[2] + (inkC[2] - paperC[2]) * t;
+      px[j + 3] = 255;
+    }
+    ctx.putImageData(id, 0, 0);
   } else {
     // Exact dots, or a poster (too big for the dot-by-dot paper look; it gets scaled down anyway).
     const paperC = view === 'paper' ? [242, 241, 236] : [255, 255, 255], inkC = view === 'paper' ? [38, 38, 42] : [0, 0, 0];
