@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.27** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.28** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -84,6 +84,7 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 - **Gestures** (Pointer Events, `touch-action:none`): one finger drags, two fingers pinch-resize + rotate the selected object (even if the fingers aren't on it), orange corner handle = turn + resize, black corner = delete. Rotation snaps to 90° within 4°. The background photo must be tapped once before it can be dragged. While moving, the rest is shown as ink and the moving object live (grey); the print is recomputed on release.
 - Imported pictures are scaled to ≤ 900 px. The first non-transparent picture becomes the background (`fill`), others are stickers (60% width). Canvas size: Match photo (height from the background photo's aspect), Square, 3:4, 2:3, Long strip. "Fill canvas" and "↻ 90°" for photos.
 - Text: size 8–600 dots (pinch and slider both change the font size; the wrap width scales with it), fonts, bold, alignment, black/white.
+- v0.28: optional **outline** around the letters in the opposite colour (`o.ol` = width in dots, 1–20, default 3, last width remembered in `pp-cola`). Drawn as `strokeText` with lineWidth 2×ol under the letters; the text box padding grows by the outline width. Letters only, not emojis.
 - Undo/redo: snapshots of the whole scene (50 steps). The scene is saved in **IndexedDB** (`pocket-printer` / `kv`: `scene` + `img:<id>` PNG blobs), restored on load; unused images are removed at load.
 - Paste: "Paste picture" button where `navigator.clipboard.read` exists (untested in Bluefy) and normal paste events.
 - Tested in headless Chromium with simulated touch; **not yet tested on the iPhone/iPad or printed**.

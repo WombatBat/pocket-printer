@@ -165,7 +165,9 @@ progress{width:100%;height:8px;margin-top:10px}
         <button type="button" data-c="0">Black</button>
         <button type="button" data-c="1">White</button>
       </span>
+      <button type="button" id="cvOutline">Outline</button>
     </div>
+    <label id="cvOlRow" class="hide"><span>Outline width</span><input id="cvOlW" type="range" min="1" max="20" step="1"><span id="cvOlWV" class="val"></span></label>
     <div id="cvEmoBox" class="sub hide">
       <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="cvEReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
       <div id="cvEStyle" class="chips" style="margin-top:6px"></div>
@@ -344,8 +346,9 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.27';
+const VERSION = 'v0.28';
 const CHANGES = [
+  'Text on the canvas can have an outline in the opposite colour (white letters get a black edge and the other way round), with adjustable width',
   'New Canvas tab: put a photo, text, emojis and your own drawing together on one print',
   'Drag to move; pinch with two fingers (or use the orange corner) to resize and turn. Things can hang over the edge',
   'Add more pictures as stickers – pictures with a transparent background stay see-through',
@@ -1464,7 +1467,7 @@ function cvTextLayout(o) {
   const font = `${o.bold ? '700' : '400'} ${o.size}px ${FONTS[o.font][1]}`;
   const wid = s => { cvMeas.font = font; return cvMeas.measureText(s).width; };
   const lines = wrapText(o.t || '', o.wrap, wid);
-  const lh = Math.round(o.size * 1.25), pad = Math.round(o.size * 0.12) + 2;
+  const lh = Math.round(o.size * 1.25), pad = Math.round(o.size * 0.12) + 2 + (o.ol || 0);
   const widths = lines.map(wid);
   const w = (o.t.trim() ? Math.max(o.size * 0.5, ...widths) : o.size * 3) + 2 * pad, h = lines.length * lh + 2 * pad;
   return { font, lines, widths, lh, pad, w, h, wid };
@@ -1482,7 +1485,7 @@ function cvDrawText(ctx, o, L, part, paint = (s, x, y) => ctx.fillText(s, x, y))
   });
 }
 function cvAddText() {
-  const o = { type: 'text', id: cvNextId++, t: '', font: txt.font, size: 48, wrap: W - 16, bold: false, align: 'center', c: 0, x: W / 2, y: cvH / 2, r: 0, emo: { ...emo } };
+  const o = { type: 'text', id: cvNextId++, t: '', font: txt.font, size: 48, wrap: W - 16, bold: false, align: 'center', c: 0, ol: 0, x: W / 2, y: cvH / 2, r: 0, emo: { ...emo } };
   cvObjs.push(o);
   cvSetTool('move');
   cvSelect(o);
@@ -1588,6 +1591,13 @@ function cvRaster(o) {
     const tx = mk(); tx.fillStyle = '#000'; tx.translate(o.x, o.y); tx.rotate(o.r);
     cvDrawText(tx, o, L, 'letters');
     const la = read(tx);
+    if (o.ol) {                          // outline: the letters widened by o.ol dots, in the opposite colour
+      const ox = mk(); ox.fillStyle = ox.strokeStyle = '#000'; ox.lineWidth = 2 * o.ol; ox.lineJoin = 'round';
+      ox.translate(o.x, o.y); ox.rotate(o.r);
+      cvDrawText(ox, o, L, 'letters', (t, a, b) => { ox.strokeText(t, a, b); ox.fillText(t, a, b); });
+      const oa = read(ox);
+      for (let i = 0; i < n; i++) if (oa[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = o.c ? 1 : 0; }
+    }
     for (let i = 0; i < n; i++) if (la[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = o.c ? 0 : 1; }
     if (hasEmoji(o.t)) {
       const ex = mk(); ex.fillStyle = '#000'; ex.translate(o.x, o.y); ex.rotate(o.r);
@@ -1600,7 +1610,7 @@ function cvRaster(o) {
   return { x0, y0, w, h, ink, cov };
 }
 function cvKey(o) {
-  return JSON.stringify([o.x, o.y, o.s, o.r, o.size, o.wrap, o.t, o.font, o.bold, o.align, o.c, o.w, o.look, o.emo,
+  return JSON.stringify([o.x, o.y, o.s, o.r, o.size, o.wrap, o.t, o.font, o.bold, o.align, o.c, o.ol, o.w, o.look, o.emo,
     o.pts && o.pts.length, o.imgId, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
 }
 function cvLayer(o) { const k = cvKey(o); if (o._k !== k) { o._l = cvRaster(o); o._k = k; } return o._l; }
@@ -1650,7 +1660,8 @@ function cvDrawLive(x, o) {
     if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
     else {
       const L = cvTextLayout(o);
-      if (o.c) { x.strokeStyle = '#999'; x.lineWidth = Math.max(1, o.size / 16); x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
+      if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
+      else if (o.c) { x.strokeStyle = '#999'; x.lineWidth = Math.max(1, o.size / 16); x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', (s, a, b) => x.strokeText(s, a, b)); }
       x.fillStyle = o.c ? '#fff' : '#1e1e1e';
       cvDrawText(x, o, L, 'all');
     }
@@ -1848,6 +1859,9 @@ function cvPanel() {
   } else if (s && s.type === 'text') {
     if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
     cvOn('cvFonts', 'f', s.font); cvOn('cvAlign', 'a', s.align); cvOn('cvTColor', 'c', s.c);
+    $('cvOutline').classList.toggle('on', !!s.ol); $('cvOlRow').classList.toggle('hide', !s.ol);
+    $('cvOutline').textContent = s.ol ? `Outline (${s.c ? 'black' : 'white'})` : 'Outline';
+    $('cvOlW').value = s.ol || cvOlLast; $('cvOlWV').textContent = `${s.ol || cvOlLast} dots`;
     $('cvBold').classList.toggle('on', s.bold);
     $('cvSize').value = s.size; $('cvSizeV').textContent = `${(s.size / 8).toFixed(1)} mm`;
     $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
@@ -1920,6 +1934,15 @@ $('cvTxt').oninput = () => {
 };
 $('cvFonts').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.font = bt.dataset.f; cvPanel(); cvEdited(); };
 $('cvAlign').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.align = bt.dataset.a; cvPanel(); cvEdited(); };
+let cvOlLast = 3;                       // outline width, remembered for the next text
+try { cvOlLast = +localStorage.getItem('pp-cola') || 3; } catch {}
+$('cvOutline').onclick = () => { const s = cvSel; if (!s) return; s.ol = s.ol ? 0 : cvOlLast; cvPanel(); cvEdited(); };
+$('cvOlW').oninput = () => {
+  const s = cvSel; if (!s) return;
+  s.ol = cvOlLast = +$('cvOlW').value;
+  try { localStorage.setItem('pp-cola', cvOlLast); } catch {}
+  $('cvOlWV').textContent = `${s.ol} dots`; cvEdited();
+};
 $('cvTColor').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.c = +bt.dataset.c; cvPanel(); cvEdited(); };
 $('cvBold').onclick = () => { const s = cvSel; if (!s) return; s.bold = !s.bold; cvPanel(); cvEdited(); };
 $('cvSize').oninput = () => {
