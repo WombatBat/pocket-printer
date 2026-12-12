@@ -56,6 +56,11 @@ progress{width:100%;height:8px;margin-top:10px}
 .tools button{padding:9px 4px;font-size:14px}
 .sub{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .warn{background:#fff4d6;border:1px solid #f0d78c;border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0}
+#crop{position:fixed;inset:0;background:#1d1b18;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
+#cropC{display:block;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#crop .hint{color:#b8b0a3;text-align:center}
+#crop .row{justify-content:center}
+#crop .chips{justify-content:center}
 </style>
 </head>
 <body>
@@ -71,6 +76,13 @@ progress{width:100%;height:8px;margin-top:10px}
   <div style="font-size:20px;font-weight:600">Open this page in Bluefy</div>
   <div style="max-width:320px">This browser can't talk to the printer over Bluetooth. On iPhone or iPad, open the page in the <b>Bluefy</b> app. On a computer, use Chrome or Edge.</div>
   <button id="noBtClose" class="sec">Continue without printer</button>
+</div>
+
+<div id="crop" class="hide">
+  <div id="cropChips" class="chips"></div>
+  <canvas id="cropC"></canvas>
+  <p class="hint" style="margin:0">Drag the corners or the frame. Pinch to zoom in or out.</p>
+  <div class="row"><button id="cropReset" class="sec">Reset</button><button id="cropCancel" class="sec">Cancel</button><button id="cropDone" style="background:var(--acc);min-width:90px">Done</button></div>
 </div>
 
 <section>
@@ -145,6 +157,7 @@ progress{width:100%;height:8px;margin-top:10px}
       </select>
     </label>
     <div class="row" style="margin-top:8px">
+      <button id="cvCrop" class="sec">✂︎ Crop &amp; zoom</button>
       <button id="cvFill" class="sec">Fill canvas</button>
       <button id="cvRot90" class="sec">↻ 90°</button>
     </div>
@@ -251,6 +264,7 @@ progress{width:100%;height:8px;margin-top:10px}
 <section id="photoCtl">
   <div class="row" style="margin-bottom:10px">
     <button id="btnFile" style="flex:1">Choose photo</button>
+    <button id="crop1" class="sec" title="Crop and zoom">✂︎</button>
     <button id="rot" class="sec" title="Rotate">↻</button>
     <input id="file" type="file" accept="image/*" class="hide">
   </div>
@@ -371,11 +385,12 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.36';
+const VERSION = 'v0.37';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.37', ['Crop & zoom: in the Photo tab (✂︎ button next to ↻) and for pictures on the Canvas. Drag the corners or the frame, pinch to zoom, pick a shape like Square or 3:4']],
   ['v0.36', ['Canvas: text boxes can blend too – with "Multiply" only black prints, white letters, outlines and the light parts of emojis become see-through']],
   ['v0.35', ['Canvas: "Top" and "Bottom" buttons move a picture or text all the way to the front or back']],
   ['v0.34', ['Canvas: pictures can now blend like a double exposure – choose "Blend: Multiply" on a picture and its white parts let what\'s underneath show through']],
@@ -412,7 +427,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
 
 let dev = null, ctrl = null, dataCh = null, notifCh = null, busy = false;
-let mode = 'test', photo = null, current = null, rot = 0, view = 'paper';
+let mode = 'test', photo = null, current = null, rot = 0, view = 'paper', photoCrop = null;
 const waiters = new Map();
 let onBufferFull = null;
 
@@ -985,8 +1000,10 @@ function buildPhoto() {
   const G = 2 * M;                                // frame between neighbouring tiles
   const PW = N * W + (N - 1) * G;                 // width of the whole processed picture
   const odd = rot & 1;
-  const sw = odd ? photo.naturalHeight : photo.naturalWidth;
-  const sh = odd ? photo.naturalWidth : photo.naturalHeight;
+  const C = photoCrop || CROP_FULL, nw = photo.naturalWidth, nh = photo.naturalHeight;
+  const cx = C.x * nw, cy = C.y * nh, cw = C.w * nw, ch = C.h * nh;   // the cropped part, source pixels
+  const sw = odd ? ch : cw;
+  const sh = odd ? cw : ch;
   let h = Math.max(1, Math.round(sh * PW / sw)), th = h;
   if (N > 1) { th = Math.max(40, Math.min(2400, Math.round((h - (N - 1) * G) / N))); h = N * th + (N - 1) * G; }
   else h = th = Math.min(2400, h);
@@ -998,7 +1015,7 @@ function buildPhoto() {
   x.translate(PW / 2, h / 2);
   x.rotate(rot * Math.PI / 2);
   const dw = odd ? h : PW, dh = odd ? PW : h;
-  x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
+  x.drawImage(photo, cx, cy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   x.restore();
   const gray = grayOf(x, PW, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
   c.width = c.height = 0;                         // free it now: iOS caps total canvas memory
@@ -1307,6 +1324,157 @@ $('tabPhoto').onclick = () => setMode('photo');
 $('tabText').onclick = () => setMode('text');
 updateTextUI();
 
+// ---------- crop & zoom ----------
+// Full-screen editor for a crop frame over a picture. The crop is stored as {x, y, w, h} in 0..1
+// of the source image (null = whole picture). k = quarter turns clockwise the picture is shown
+// with (the Photo tab's ↻), so the frame is edited the way the picture prints.
+const CROP_FULL = { x: 0, y: 0, w: 1, h: 1 };
+const CROP_ASPECTS = [['free', 'Free'], ['orig', 'Original'], ['1', 'Square', 1], ['34', '3:4', 3 / 4], ['23', '2:3', 2 / 3], ['43', '4:3', 4 / 3], ['32', '3:2', 3 / 2]];
+const CROP_PAD = 14, CROP_MIN = 24;
+let cr = null;
+const crTurn = ([u, v]) => [1 - v, u], crUnturn = ([X, Y]) => [Y, 1 - X];
+function crMap(r, f, n) {
+  let a = [r.x, r.y], b = [r.x + r.w, r.y + r.h];
+  for (let i = 0; i < n; i++) { a = f(a); b = f(b); }
+  return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) };
+}
+function cropOpen(img, crop, k, done) {
+  k &= 3;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  cr = { img, k, done, vw: k & 1 ? ih : iw, vh: k & 1 ? iw : ih, aspect: 'free', ptrs: new Map(), g: null };
+  cropLayout();
+  const v = crMap(crop || CROP_FULL, crTurn, k);
+  cr.r = { x: v.x * cr.IW, y: v.y * cr.IH, w: v.w * cr.IW, h: v.h * cr.IH };
+  $('crop').classList.remove('hide');
+  cropChips(); cropDraw();
+}
+function cropClose(ok) {
+  if (!cr) return;
+  $('crop').classList.add('hide');
+  const c = cr; cr = null;
+  if (!ok) return;
+  // Back from the turned view to the source picture: one quarter turn back, k times.
+  let r = { x: c.r.x / c.IW, y: c.r.y / c.IH, w: c.r.w / c.IW, h: c.r.h / c.IH };
+  r = crMap(r, crUnturn, c.k);
+  const full = r.x < 0.002 && r.y < 0.002 && r.w > 0.996 && r.h > 0.996;
+  c.done(full ? null : { x: clamp(r.x, 0, 1), y: clamp(r.y, 0, 1), w: clamp(r.w, 0.01, 1), h: clamp(r.h, 0.01, 1) });
+}
+function cropLayout() {
+  const availW = Math.max(200, innerWidth - 24 - 2 * CROP_PAD), availH = Math.max(200, innerHeight - 190 - 2 * CROP_PAD);
+  const K = Math.min(availW / cr.vw, availH / cr.vh), dpr = devicePixelRatio || 1;
+  const old = cr.IW;
+  cr.IW = cr.vw * K; cr.IH = cr.vh * K;
+  if (old && cr.r) { const f = cr.IW / old; cr.r = { x: cr.r.x * f, y: cr.r.y * f, w: cr.r.w * f, h: cr.r.h * f }; }
+  const c = $('cropC'), cw = cr.IW + 2 * CROP_PAD, ch = cr.IH + 2 * CROP_PAD;
+  c.style.width = cw + 'px'; c.style.height = ch + 'px';
+  c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+}
+const crRatio = () => { const a = CROP_ASPECTS.find(q => q[0] === cr.aspect); return cr.aspect === 'orig' ? cr.vw / cr.vh : a && a[2] || 0; };
+function cropChips() {
+  $('cropChips').innerHTML = CROP_ASPECTS.map(([k, n]) => `<button type="button" data-a="${k}" class="${k === cr.aspect ? 'on' : ''}">${n}</button>`).join('');
+}
+// The biggest frame of ratio a inside r, around r's centre.
+function crFit(r, a) {
+  let w = r.w, h = r.h;
+  if (w / h > a) w = h * a; else h = w / a;
+  return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
+}
+function crClampMove(r) { r.x = clamp(r.x, 0, cr.IW - r.w); r.y = clamp(r.y, 0, cr.IH - r.h); return r; }
+function cropDraw() {
+  const c = $('cropC'), x = c.getContext('2d'), dpr = c.width / (cr.IW + 2 * CROP_PAD);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  x.setTransform(dpr, 0, 0, dpr, CROP_PAD * dpr, CROP_PAD * dpr);
+  x.save(); x.translate(cr.IW / 2, cr.IH / 2); x.rotate(cr.k * Math.PI / 2);
+  const dw = cr.k & 1 ? cr.IH : cr.IW, dh = cr.k & 1 ? cr.IW : cr.IH;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(cr.img, -dw / 2, -dh / 2, dw, dh);
+  x.restore();
+  const r = cr.r;
+  x.fillStyle = 'rgba(0,0,0,.6)';
+  x.beginPath(); x.rect(0, 0, cr.IW, cr.IH); x.rect(r.x, r.y, r.w, r.h); x.fill('evenodd');
+  x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1;
+  x.beginPath();
+  for (const t of [1 / 3, 2 / 3]) { x.moveTo(r.x + r.w * t, r.y); x.lineTo(r.x + r.w * t, r.y + r.h); x.moveTo(r.x, r.y + r.h * t); x.lineTo(r.x + r.w, r.y + r.h * t); }
+  x.stroke();
+  x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(r.x, r.y, r.w, r.h);
+  x.lineWidth = 5; x.lineCap = 'square';
+  const L = Math.min(22, r.w / 3, r.h / 3);
+  for (const [px, py, sx, sy] of [[r.x, r.y, 1, 1], [r.x + r.w, r.y, -1, 1], [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1]]) {
+    x.beginPath(); x.moveTo(px + sx * L, py); x.lineTo(px, py); x.lineTo(px, py + sy * L); x.stroke();
+  }
+}
+function crPt(e) { const b = $('cropC').getBoundingClientRect(); return { x: e.clientX - b.left - CROP_PAD, y: e.clientY - b.top - CROP_PAD }; }
+function crStart() {
+  const P = [...cr.ptrs.values()], r = { ...cr.r };
+  if (P.length >= 2) {
+    const [a, b] = P;
+    cr.g = { kind: 'pinch', r0: r, d0: Math.hypot(b.x - a.x, b.y - a.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+    return;
+  }
+  const p = P[0], hit = 30;
+  const corners = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]];
+  let best = -1, bd = hit;
+  corners.forEach(([cx, cy], i) => { const d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) { const [ox, oy] = corners[3 - best]; cr.g = { kind: 'corner', ox, oy }; }
+  else cr.g = { kind: 'move', p0: p, r0: r };
+}
+function crMove() {
+  const g = cr.g; if (!g) return;
+  const P = [...cr.ptrs.values()], a = crRatio();
+  if (g.kind === 'move') {
+    const p = P[0];
+    cr.r = crClampMove({ ...g.r0, x: g.r0.x + p.x - g.p0.x, y: g.r0.y + p.y - g.p0.y });
+  } else if (g.kind === 'corner') {
+    const p = P[0], px = clamp(p.x, 0, cr.IW), py = clamp(p.y, 0, cr.IH);
+    const right = px >= g.ox, down = py >= g.oy;
+    const maxW = right ? cr.IW - g.ox : g.ox, maxH = down ? cr.IH - g.oy : g.oy;
+    let w = Math.max(CROP_MIN, Math.abs(px - g.ox)), h = Math.max(CROP_MIN, Math.abs(py - g.oy));
+    if (a) {
+      if (w / h > a) h = w / a; else w = h * a;
+      if (w > maxW) { w = maxW; h = w / a; }
+      if (h > maxH) { h = maxH; w = h * a; }
+    } else { w = Math.min(w, maxW); h = Math.min(h, maxH); }
+    cr.r = { x: right ? g.ox : g.ox - w, y: down ? g.oy : g.oy - h, w, h };
+  } else if (P.length >= 2) {
+    const [p, q] = P, d = Math.hypot(q.x - p.x, q.y - p.y) || 1, m = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
+    let f = g.d0 / d;                                   // fingers apart → smaller frame → zoomed in
+    f = Math.min(f, cr.IW / g.r0.w, cr.IH / g.r0.h);
+    f = Math.max(f, CROP_MIN / Math.min(g.r0.w, g.r0.h));
+    const w = g.r0.w * f, h = g.r0.h * f;
+    const cx = g.r0.x + g.r0.w / 2 + (m.x - g.m0.x), cy = g.r0.y + g.r0.h / 2 + (m.y - g.m0.y);
+    cr.r = crClampMove({ x: cx - w / 2, y: cy - h / 2, w, h });
+  }
+  cropDraw();
+}
+$('cropC').addEventListener('pointerdown', e => {
+  if (!cr) return; e.preventDefault();
+  $('cropC').setPointerCapture(e.pointerId);
+  cr.ptrs.set(e.pointerId, crPt(e)); crStart();
+});
+$('cropC').addEventListener('pointermove', e => {
+  if (!cr || !cr.ptrs.has(e.pointerId)) return; e.preventDefault();
+  cr.ptrs.set(e.pointerId, crPt(e)); crMove();
+});
+const crUp = e => { if (!cr || !cr.ptrs.has(e.pointerId)) return; cr.ptrs.delete(e.pointerId); cr.g = null; if (cr.ptrs.size) crStart(); };
+$('cropC').addEventListener('pointerup', crUp);
+$('cropC').addEventListener('pointercancel', crUp);
+$('cropC').addEventListener('gesturestart', e => e.preventDefault());
+$('cropChips').onclick = e => {
+  const bt = e.target.closest('button'); if (!bt || !cr) return;
+  cr.aspect = bt.dataset.a;
+  const a = crRatio();
+  if (a) cr.r = crFit(cr.r.w * cr.r.h > 0.25 * cr.IW * cr.IH ? cr.r : { x: 0, y: 0, w: cr.IW, h: cr.IH }, a);
+  cropChips(); cropDraw();
+};
+$('cropReset').onclick = () => { if (!cr) return; cr.aspect = 'free'; cr.r = { x: 0, y: 0, w: cr.IW, h: cr.IH }; cropChips(); cropDraw(); };
+$('cropCancel').onclick = () => cropClose(false);
+$('cropDone').onclick = () => cropClose(true);
+addEventListener('resize', () => { if (cr) { cropLayout(); cr.r = crClampMove({ ...cr.r, w: Math.min(cr.r.w, cr.IW), h: Math.min(cr.r.h, cr.IH) }); cropDraw(); } });
+$('crop1').onclick = () => {
+  if (!photo) { notify('Choose a photo first.', 'info'); return; }
+  cropOpen(photo, photoCrop, rot, c => { photoCrop = c; log(c ? `Photo cropped to ${Math.round(c.w * 100)}% × ${Math.round(c.h * 100)}%` : 'Photo crop removed'); render(); });
+};
+
 // ---------- preview ----------
 function render() {
   if (mode === 'canvas') { cvRenderInk(); if (cvView === 'edit') return; }
@@ -1450,7 +1618,7 @@ $('file').onchange = async e => {
   img.src = URL.createObjectURL(f);
   try {
     await img.decode();
-    photo = img;
+    photo = img; photoCrop = null;
     rot = img.naturalWidth > img.naturalHeight ? 1 : 0; // landscape → turn it to fill the strip
     render();
     log(`Photo loaded: ${img.naturalWidth}×${img.naturalHeight}${rot ? ' (auto-rotated to fit)' : ''}`);
@@ -1607,7 +1775,7 @@ async function cvAddPhotoBlob(blob) {
 // Canvas height from the background photo ("Match photo"), and refit photos marked "fill".
 function cvFit() {
   const turned = o => Math.round(o.r / CVQ) & 1;
-  const dims = o => turned(o) ? [o.ih, o.iw] : [o.iw, o.ih];
+  const dims = o => { const [, , w, h] = cvSrc(o); return turned(o) ? [h, w] : [w, h]; };
   if (cvSizeMode === 'match') {
     const bp = cvObjs.find(o => o.type === 'photo' && o.fill);
     if (bp) { const [w, h] = dims(bp); cvH = clamp(Math.round(W * h / w), 96, 2400); }
@@ -1621,6 +1789,23 @@ function cvFit() {
     if (o.type !== 'stroke') { o.x = clamp(o.x, -CVB, W + CVB); o.y = clamp(o.y, -CVB, cvH + CVB); }
   }
 }
+
+// The part of a canvas picture that shows, in image pixels: [x, y, w, h].
+function cvSrc(o) { const c = o.crop || CROP_FULL; return [c.x * o.iw, c.y * o.ih, c.w * o.iw, c.h * o.ih]; }
+$('cvCrop').onclick = () => {
+  const s = cvSel; if (!s || s.type !== 'photo') return;
+  const im = cvImgs.get(s.imgId); if (!im) return;
+  cropOpen(im.img, s.crop, 0, c => {
+    const [ox, oy, ow, oh] = cvSrc(s);
+    if (c) s.crop = c; else delete s.crop;
+    const [nx, ny, nw, nh] = cvSrc(s);
+    // Keep the part that stays where it was: shift the centre by how far the crop's centre moved.
+    const dx = (nx + nw / 2 - ox - ow / 2) * s.s, dy = (ny + nh / 2 - oy - oh / 2) * s.s, co = Math.cos(s.r), si = Math.sin(s.r);
+    s.x = clamp(s.x + dx * co - dy * si, -CVB, W + CVB); s.y = clamp(s.y + dx * si + dy * co, -CVB, cvH + CVB);
+    if (s.fill) { cvFit(); cvLayout(); }
+    cvCommit(); cvUpdate(true);
+  });
+};
 
 // ----- text -----
 const cvTextLayout = o => richLayout(o);
@@ -1636,7 +1821,7 @@ function cvAddText() {
 
 // ----- geometry -----
 function cvSize(o) {
-  if (o.type === 'photo') return [o.iw * o.s, o.ih * o.s];
+  if (o.type === 'photo') { const [, , w, h] = cvSrc(o); return [w * o.s, h * o.s]; }
   if (o.type === 'text') { const L = cvTextLayout(o); return [L.w, L.h]; }
   return [0, 0];
 }
@@ -1680,7 +1865,7 @@ function cvHandleAt(p) {
 }
 const cvSnapR = r => { const n = Math.round(r / CVQ); return Math.abs(r - n * CVQ) < 0.07 ? n * CVQ : r; };
 function cvScaleFrom(o, base, f) {
-  if (o.type === 'photo') { const m = Math.max(o.iw, o.ih); o.s = clamp(base.s * f, 12 / m, 4 * Math.max(W, cvH) / m); }
+  if (o.type === 'photo') { const [, , sw, sh] = cvSrc(o), m = Math.max(sw, sh); o.s = clamp(base.s * f, 12 / m, 4 * Math.max(W, cvH) / m); }
   else if (o.type === 'text') { const size = clamp(Math.round(base.size * f), 8, 600); o.wrap = base.wrap * size / base.size; o.size = size; }
 }
 
@@ -1723,7 +1908,8 @@ function cvRaster(o) {
     const im = cvImgs.get(o.imgId); if (!im) return null;
     const x = mk(); x.imageSmoothingQuality = 'high';
     x.translate(o.x, o.y); x.rotate(o.r);
-    x.drawImage(im.img, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s);
+    const [sx, sy, sw, sh] = cvSrc(o);
+    x.drawImage(im.img, sx, sy, sw, sh, -sw * o.s / 2, -sh * o.s / 2, sw * o.s, sh * o.s);
     const d = read(x);
     const t = toInk(d, o.look, $('method').value, gains['1bit']);
     for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128) { cov[i] = 1; ink[i] = t[i]; }   // transparent parts stay see-through
@@ -1754,7 +1940,7 @@ function cvRaster(o) {
 }
 function cvKey(o) {
   return JSON.stringify([o.x, o.y, o.s, o.r, o.size, o.wrap, o.t, o.font, o.bold, o.align, o.c, o.ol, o.w, o.look, o.emo,
-    o.pts && o.pts.length, o.imgId, o.blend, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
+    o.pts && o.pts.length, o.imgId, o.blend, o.crop, cvH, o.type === 'photo' ? [$('method').value, gains['1bit']] : 0]);
 }
 function cvLayer(o) { const k = cvKey(o); if (o._k !== k) { o._l = cvRaster(o); o._k = k; } return o._l; }
 function cvComposite(skip) {
@@ -1801,7 +1987,7 @@ function cvDrawLive(x, o) {
   else {
     x.translate(o.x, o.y); x.rotate(o.r);
     if (o.blend === 'mul') x.globalCompositeOperation = 'multiply';
-    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) x.drawImage(im.gray, -o.iw * o.s / 2, -o.ih * o.s / 2, o.iw * o.s, o.ih * o.s); }
+    if (o.type === 'photo') { const im = cvImgs.get(o.imgId); if (im) { const [sx, sy, sw, sh] = cvSrc(o); x.drawImage(im.gray, sx, sy, sw, sh, -sw * o.s / 2, -sh * o.s / 2, sw * o.s, sh * o.s); } }
     else {
       const L = cvTextLayout(o);
       if (o.ol) { x.strokeStyle = o.c ? '#1e1e1e' : '#fff'; x.lineWidth = 2 * o.ol; x.lineJoin = 'round'; cvDrawText(x, o, L, 'letters', 'stroke'); }
