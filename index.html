@@ -24,6 +24,7 @@ label span:first-child{white-space:nowrap}
 #photoCtl select{flex:1;min-width:0}
 textarea{width:100%;font:16px/1.4 system-ui,-apple-system,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg);resize:vertical}
 #textCtl label{margin:4px 0}
+#textCtl select{flex:1;min-width:0}
 input[type=range]{flex:1;min-width:0}
 select,input[type=number]{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--fg)}
 .val{font-variant-numeric:tabular-nums;min-width:44px;text-align:right;color:var(--mut);font-size:13px}
@@ -98,6 +99,21 @@ progress{width:100%;height:8px;margin-top:10px}
       <button type="button" data-a="center">Centre</button>
       <button type="button" data-a="right">Right</button>
     </span>
+  </div>
+  <div id="emojiBox" class="hide" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+    <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="eReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
+    <div id="eStyleChips" class="chips" style="margin-top:6px"></div>
+    <label><span>Brightness</span><input id="eBright" type="range" min="-100" max="100"><span id="eBrightV" class="val"></span></label>
+    <label><span>Contrast</span><input id="eContrast" type="range" min="-100" max="100"><span id="eContrastV" class="val"></span></label>
+    <label><span>Sharpening</span><input id="eDetail" type="range" min="0" max="2" step="0.1"><span id="eDetailV" class="val"></span></label>
+    <label><span>Colour filter</span>
+      <select id="eFilter">
+        <option value="neutral">Neutral</option>
+        <option value="orange">Orange (lighter reds &amp; skin)</option>
+        <option value="red">Red (lightest reds)</option>
+        <option value="green">Green (lighter greens)</option>
+      </select>
+    </label>
   </div>
 </section>
 
@@ -224,12 +240,10 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.24';
+const VERSION = 'v0.25';
 const CHANGES = [
-  'New: Text mode (tab above the controls) – type text with emojis and print it',
-  '7 fonts, size, bold and left / centre / right alignment',
-  'Words wrap to the next line as a whole; a word longer than a full line continues on the next line',
-  'Emojis are dithered like small photos, so they keep their shading'
+  'Text mode: when your text has emojis, an "Emoji look" box appears with the photo options – style, brightness, contrast, sharpening and colour filter',
+  'Emoji settings are separate from the photo settings; "Reset" brings back the default emoji look'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -838,29 +852,35 @@ function buildPhoto() {
   x.drawImage(photo, -dw / 2, -dh / 2, dw, dh);
   x.restore();
   const gray = grayOf(x, PW, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
-  const b = +$('bright').value + (pmode === 'hd' ? HD_BRIGHT : 0), ct = +$('contrast').value, n = +$('gain').value;
-  const f = (259 * (ct + 255)) / (255 * (259 - ct));
-  let ink, hd = false;
-  if (pmode === '1bit' && style !== 'standard') {
-    // "Sharpening" scales the style's own local-contrast steps (1 = the style as designed).
-    const v = STYLES[style].v, k = +$('detail').value;
-    const P = { ...v, clarity: v.clarity * k, sharp: v.sharp * k, claheMix: Math.min(1, v.claheMix * k) };
-    ink = styledBits(gray, PW, h, P, b / 255, f, n);
-  } else {
-    const g = localContrast(gray, PW, h, +$('detail').value);
-    // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
-    // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
-    const lut = new Float32Array(256);
-    for (let v = 0; v < 256; v++) {
-      const adj = Math.max(0, Math.min(255, f * (v - 128) + 128 + b));
-      lut[v] = 255 * Math.pow(adj / 255, 1 / n);
-    }
-    for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
-    if (pmode === 'hd') { ink = quantizeHd(g, PW, h); hd = true; }
-    else ink = dither(g, PW, h, $('method').value);
-  }
+  const hd = pmode === 'hd';
+  const ink = toneAndDither(gray, PW, h, {
+    style: hd ? 'standard' : style, hd, method: $('method').value, n: +$('gain').value,
+    bright: +$('bright').value + (hd ? HD_BRIGHT : 0), contrast: +$('contrast').value, detail: +$('detail').value
+  });
   if (N === 1) return { ink, w: W, h, hd };
   return { ...sliceTiles(ink, PW, N, th, M, hd), ink: blankGaps(ink, PW, h, N, th, G), w: PW, h, hd, N, th, G };
+}
+// Shared by photos and emojis: brightness/contrast, sharpening, dot-gain fix, then either a
+// Termolab style or the standard pipeline (dithering, or HD levels). Returns ink per pixel.
+function toneAndDither(gray, w, h, o) {
+  const b = o.bright, ct = o.contrast, n = o.n;
+  const f = (259 * (ct + 255)) / (255 * (259 - ct));
+  if (!o.hd && o.style !== 'standard') {
+    // "Sharpening" scales the style's own local-contrast steps (1 = the style as designed).
+    const v = STYLES[o.style].v, k = o.detail;
+    const P = { ...v, clarity: v.clarity * k, sharp: v.sharp * k, claheMix: Math.min(1, v.claheMix * k) };
+    return styledBits(gray, w, h, P, b / 255, f, n);
+  }
+  const g = localContrast(gray, w, h, o.detail);
+  // Dot-gain fix: each printed dot darkens more than its own cell, so ink coverage c shows as
+  // roughly 1-(1-c)^n. Inverting that is a gamma of 1/n on lightness.
+  const lut = new Float32Array(256);
+  for (let v = 0; v < 256; v++) {
+    const adj = Math.max(0, Math.min(255, f * (v - 128) + 128 + b));
+    lut[v] = 255 * Math.pow(adj / 255, 1 / n);
+  }
+  for (let i = 0; i < g.length; i++) g[i] = lut[Math.max(0, Math.min(255, Math.round(g[i])))];
+  return o.hd ? quantizeHd(g, w, h) : dither(g, w, h, o.method);
 }
 // Preview of the poster: the parts hidden behind the frames are not printed, so blank them.
 function blankGaps(ink, PW, h, N, th, G) {
@@ -907,9 +927,17 @@ try { Object.assign(txt, JSON.parse(localStorage.getItem('pp-text') || '{}')); }
 if (!FONTS[txt.font]) txt.font = 'sans';
 const saveText = () => { try { localStorage.setItem('pp-text', JSON.stringify(txt)); } catch {} };
 const TEXT_PAD = 8;
-const EMOJI_CONTRAST = 1.6, EMOJI_BRIGHT = -40, EMOJI_GAMMA = 1.4;   // dots kept free at the left and right edge
+// Emoji look: its own settings (separate from photos). The defaults reproduce v0.24's tuned look:
+// emojis are mostly bright mid-tones, so extra contrast, a bit darker, and a gentle dot-gain fix.
+const EMOJI_DEFAULTS = { style: 'standard', bright: -40, contrast: 60, detail: 0, filter: 'neutral' };
+const EMOJI_GAMMA = 1.4;
+const emo = { ...EMOJI_DEFAULTS };
+try { Object.assign(emo, JSON.parse(localStorage.getItem('pp-emoji') || '{}')); } catch {}
+if (!STYLES[emo.style]) emo.style = 'standard';
+const saveEmoji = () => { try { localStorage.setItem('pp-emoji', JSON.stringify(emo)); } catch {} };   // dots kept free at the left and right edge
 const graphemeSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
 const graphemes = s => graphemeSeg ? Array.from(graphemeSeg.segment(s), x => x.segment) : Array.from(s);
+const hasEmoji = s => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u.test(s);
 const isEmoji = g => /\p{Extended_Pictographic}|\p{Regional_Indicator}|⃣/u.test(g);
 
 // Greedy word wrap: words move to the next line as a whole; a word wider than a full line is
@@ -947,11 +975,14 @@ function buildText() {
   const layer = () => {
     const c = document.createElement('canvas'); c.width = W; c.height = h;
     const x = c.getContext('2d', { willReadFrequently: true });
-    x.fillStyle = '#fff'; x.fillRect(0, 0, W, h);
+    if (!transparent) { x.fillStyle = '#fff'; x.fillRect(0, 0, W, h); }
     x.font = font; x.textBaseline = 'middle'; x.fillStyle = '#000';
     return x;
   };
-  const tx = layer(), ex = layer();
+  let transparent = false;
+  const tx = layer();
+  transparent = true;
+  const ex = layer();   // emojis on a transparent layer: its alpha tells where the emojis are
   lines.forEach((line, i) => {
     const lw = wid(line), y = TEXT_PAD + i * lh + lh / 2;
     let x = txt.align === 'center' ? (W - lw) / 2 : txt.align === 'right' ? W - TEXT_PAD - lw : TEXT_PAD;
@@ -966,14 +997,15 @@ function buildText() {
     flush();
   });
   const tg = grayOf(tx, W, h);
-  const eg = grayOf(ex, W, h);
-  // Emojis are mostly bright mid-tones: a gentler dot-gain fix plus extra contrast keeps them readable.
-  for (let i = 0; i < eg.length; i++) {
-    if (eg[i] >= 254) continue;                                  // paper stays white
-    const v = Math.max(0, Math.min(255, (eg[i] - 128) * EMOJI_CONTRAST + 128 + EMOJI_BRIGHT));
-    eg[i] = 255 * Math.pow(v / 255, 1 / EMOJI_GAMMA);
+  let ink = new Uint8Array(W * h);
+  if (hasEmoji(txt.t)) {
+    const alpha = ex.getImageData(0, 0, W, h).data;
+    const ew = layer(); ew.drawImage(ex.canvas, 0, 0);          // emojis on white, for the grey image
+    const eg = grayOf(ew, W, h, BW_FILTERS[emo.filter] || BW_FILTERS.neutral);
+    ink = toneAndDither(eg, W, h, { style: emo.style, hd: false, method: 'atkinson', n: EMOJI_GAMMA, bright: emo.bright, contrast: emo.contrast, detail: emo.detail });
+    // Keep ink only where an emoji is (styles like Negative would otherwise paint the background).
+    for (let i = 0; i < ink.length; i++) if (alpha[i * 4 + 3] < 24) ink[i] = 0;
   }
-  const ink = dither(eg, W, h, 'atkinson');
   for (let i = 0; i < ink.length; i++) if (tg[i] < 128) ink[i] = 1;
   return { ink, w: W, h, hd: false };
 }
@@ -986,7 +1018,25 @@ function updateTextUI() {
   $('tsize').value = txt.size;
   $('tsizeV').textContent = `${(txt.size / 8).toFixed(1)} mm`;
 }
-$('txt').oninput = () => { txt.t = $('txt').value; saveText(); renderSoon(); };
+$('txt').oninput = () => { txt.t = $('txt').value; saveText(); updateEmojiUI(); renderSoon(); };
+$('eStyleChips').innerHTML = Object.entries(STYLES).map(([k, st]) => `<button type="button" data-k="${k}">${st.n}</button>`).join('');
+function updateEmojiUI() {
+  $('emojiBox').classList.toggle('hide', !hasEmoji(txt.t));
+  for (const bt of $('eStyleChips').children) bt.classList.toggle('on', bt.dataset.k === emo.style);
+  for (const [id, k] of [['eBright', 'bright'], ['eContrast', 'contrast'], ['eDetail', 'detail']]) { $(id).value = emo[k]; $(id + 'V').textContent = emo[k]; }
+  $('eFilter').value = emo.filter;
+}
+$('eStyleChips').onclick = e => {
+  const bt = e.target.closest('button'); if (!bt) return;
+  emo.style = bt.dataset.k;
+  emo.detail = emo.style === 'standard' ? EMOJI_DEFAULTS.detail : 1;   // styles: 1 = as designed
+  saveEmoji(); updateEmojiUI(); render();
+};
+for (const [id, k] of [['eBright', 'bright'], ['eContrast', 'contrast'], ['eDetail', 'detail']])
+  $(id).oninput = () => { emo[k] = +$(id).value; $(id + 'V').textContent = emo[k]; saveEmoji(); renderSoon(); };
+$('eFilter').onchange = () => { emo.filter = $('eFilter').value; saveEmoji(); render(); };
+$('eReset').onclick = () => { Object.assign(emo, EMOJI_DEFAULTS); saveEmoji(); updateEmojiUI(); render(); };
+updateEmojiUI();
 $('fontChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.font = bt.dataset.f; saveText(); updateTextUI(); render(); };
 $('alignChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.align = bt.dataset.a; saveText(); updateTextUI(); render(); };
 $('boldChip').onclick = () => { txt.bold = !txt.bold; saveText(); updateTextUI(); render(); };

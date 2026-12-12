@@ -1,6 +1,6 @@
 # Pocket Printer – handover notes
 
-State as of **v0.24** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
+State as of **v0.25** (12 Dec 2026). Everything lives in a single file, `index.html`, served by GitHub Pages at <https://wombatbat.github.io/pocket-printer/>.
 
 ## Purpose
 
@@ -70,7 +70,8 @@ A Christmas 2026 gift for Kacper's sister: a web app for printing photos (taken 
 
 - Photo / Text tabs above the controls. Text: textarea, 7 system-font chips (Sans, Rounded, Serif, Elegant, Typewriter, Handwriting, Marker – the named fonts exist on iOS, other systems fall back), size 14–160 dots (shown in mm), bold, left/centre/right. Settings and text are remembered (`pp-text`).
 - Greedy word wrap at spaces, typed line breaks kept; a word wider than a full line is split between characters (grapheme-aware via `Intl.Segmenter`, so emoji sequences aren't torn apart).
-- Two layers: letters are drawn black and thresholded (crisp); emojis are drawn in colour on their own layer and Atkinson-dithered after a contrast boost (`EMOJI_CONTRAST 1.6, EMOJI_BRIGHT -40, EMOJI_GAMMA 1.4`). Tested with Noto emoji; Apple emoji may need retuning.
+- Two layers: letters are drawn black and thresholded (crisp); emojis are drawn in colour on their own transparent layer and run through the same pipeline as photos (`toneAndDither`, shared with `buildPhoto`). Ink is kept only where the emoji layer's alpha ≥ 24, so styles like Negative don't paint the background.
+- v0.25: "Emoji look" box (only visible when the text contains an emoji) with style chips, brightness, contrast, sharpening and colour filter; own settings (`pp-emoji`), Reset button. Defaults reproduce the v0.24 look: Standard, brightness −40, contrast 60, sharpening 0, neutral filter, Atkinson, dot-gain 1.4. Tested with Noto emoji; Apple emoji may need retuning.
 - Text is always 1-bit and single (no poster).
 
 ## Next steps (agreed plan)
