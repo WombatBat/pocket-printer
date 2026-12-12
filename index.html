@@ -114,9 +114,9 @@ progress{width:100%;height:8px;margin-top:10px}
     <select id="chunk"><option>20</option><option>48</option><option>96</option><option>128</option><option>180</option><option selected>182</option><option>192</option></select>
   </label>
   <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
-  <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="24"></label>
+  <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="20"></label>
   <label><span>Print speed 1-bit (lines/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
-  <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="14.5"></label>
+  <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="12"></label>
   <label><span>Wait until head ≤ (°C, 0 = off)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
   <label><span>Also wait in 1-bit mode</span><input id="coolAll" type="checkbox"></label>
   <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
@@ -140,11 +140,11 @@ progress{width:100%;height:8px;margin-top:10px}
 
 <script>
 'use strict';
-const VERSION = 'v0.16';
+const VERSION = 'v0.17';
 const CHANGES = [
-  'HD now models heat build-up: in large dark areas the printer prints every shade darker, so the page picks lighter levels there',
-  'Dark photos (night skylines) keep more separation between dark tones, e.g. building edges against the sky',
-  'The HD preview simulates the same effect, so where tones still merge on paper they also merge on screen'
+  'The page now listens to the printer\'s "buffer full" signal (AE 10): it pauses, then continues more slowly – no more shifted/wrapped prints',
+  'Safer defaults: HD print speed 12 lines/s, buffer limit 20 KB (old saved defaults were updated)',
+  'The log reports how many "buffer full" signals arrived during a print'
 ];
 const W = 384;
 let pmode = 'hd' === (() => { try { return localStorage.getItem('pp-pmode'); } catch { return null; } })() ? 'hd' : '1bit';
@@ -167,6 +167,7 @@ const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
 let dev = null, ctrl = null, dataCh = null, notifCh = null, busy = false;
 let mode = 'test', photo = null, current = null, rot = 0, view = 'paper';
 const waiters = new Map();
+let onBufferFull = null;
 
 // ---------- log ----------
 function log(...a) {
@@ -183,6 +184,8 @@ $('btnCopy').onclick = async () => {
 const SAVED = ['feed', 'chunk', 'delay', 'spread', 'bufLimit', 'rate1', 'rateHd', 'coolTo'];
 try {
   const s = JSON.parse(localStorage.getItem('pp-settings') || '{}');
+  if (s.rateHd == 14.5) s.rateHd = 12;   // v0.17: safer defaults
+  if (s.bufLimit == 24) s.bufLimit = 20;
   for (const k of SAVED) if (s[k] != null) $(k).value = s[k];
 } catch {}
 function saveSettings() {
@@ -236,6 +239,10 @@ function onNotify(e) {
   const w = waiters.get(cmd);
   if (w) w(b.slice(6, 6 + len));
   else if (cmd === 0xA1) showStatus(parseStatus(b.slice(6, 6 + len))); // unsolicited update during printing
+  else if (cmd === 0xAE) { // printer: "buffer full" (seen as AE 10 right before data got dropped)
+    log(`Printer says its buffer is full (AE ${hex(b.slice(6, 6 + len))}) – slowing down.`);
+    if (onBufferFull) onBufferFull();
+  }
 }
 
 // ---------- connection ----------
@@ -781,16 +788,28 @@ async function doPrint() {
     // (measured: ~15.6 lines/s in HD, 30+ lines/s in 1-bit). Estimate how much is still waiting
     // in its buffer and never let that exceed BUF_LIMIT, so nothing gets dropped.
     const BUF_LIMIT = +$('bufLimit').value * 1024;
-    const rate = (hd ? +$('rateHd').value : +$('rate1').value) * BPL; // bytes the printer consumes per second (conservative)
+    let rate = (hd ? +$('rateHd').value : +$('rate1').value) * BPL; // bytes the printer consumes per second (conservative)
+    let printedEst = 0, lastT = t0, holdUntil = 0, fullSignals = 0;
+    const tick = () => { const now = performance.now(); printedEst += rate * (now - lastT) / 1000; lastT = now; };
     let sent = 0, waits = 0, maxBuffered = 0;
+    // The printer's own "buffer full" signal overrides our estimate: assume it really holds ~32 KB,
+    // pause briefly and continue at a lower assumed speed.
+    onBufferFull = () => {
+      tick();
+      fullSignals++;
+      printedEst = Math.min(printedEst, sent - 32 * 1024);
+      rate *= 0.85;
+      holdUntil = performance.now() + 1500;
+    };
     for (let i = 0; i < buf.length; i += cs) {
       if (doneAt) break;
       for (;;) {
-        const printed = ((performance.now() - t0) / 1000) * rate;
-        const buffered = sent - printed;
-        if (buffered + cs <= BUF_LIMIT) { maxBuffered = Math.max(maxBuffered, buffered + cs); break; }
+        tick();
+        const buffered = sent - printedEst;
+        if (performance.now() >= holdUntil && buffered + cs <= BUF_LIMIT) { maxBuffered = Math.max(maxBuffered, buffered + cs); break; }
         waits++;
-        await sleep(Math.max(10, Math.min(200, ((buffered + cs - BUF_LIMIT) / rate) * 1000)));
+        const wait = performance.now() < holdUntil ? holdUntil - performance.now() : ((buffered + cs - BUF_LIMIT) / rate) * 1000;
+        await sleep(Math.max(10, Math.min(300, wait)));
         if (doneAt) break;
       }
       if (doneAt) break;
@@ -799,7 +818,8 @@ async function doPrint() {
       if (dl) await sleep(dl);
       $('prog').value = $('prog2').value = printPct = sent / buf.length;
     }
-    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, assumed print speed ${(rate / BPL).toFixed(1)} lines/s, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×`);
+    onBufferFull = null;
+    log(`Pacing: buffer limit ${BUF_LIMIT / 1024} KB, final assumed print speed ${(rate / BPL).toFixed(1)} lines/s, peak estimated buffer ${(maxBuffered / 1024).toFixed(1)} KB, paused ${waits}×, printer 'buffer full' signals: ${fullSignals}`);
     const secs = (performance.now() - t0) / 1000;
     log(`Sent ${sent} of ${buf.length} bytes in ${secs.toFixed(1)} s (${Math.round(sent / secs)} bytes/s, ≈${(sent / BPL / secs).toFixed(1)} lines/s)`);
     if (doneAt) {
@@ -812,6 +832,7 @@ async function doPrint() {
   } catch (err) {
     log('Print failed:', err.message);
   } finally {
+    onBufferFull = null;
     setBusy(false);
     $('printingOverlay').classList.add('hide');
     try { if (wakeLock) await wakeLock.release(); } catch {}
