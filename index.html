@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pocket Printer</title>
+<title>Pierdzinka Printing Studio</title>
+<meta name="apple-mobile-web-app-title" content="Pierdzinka">
 <meta name="theme-color" content="#faf8f4">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Pixelify+Sans:wght@400;600&family=Silkscreen:wght@400;700&family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700;1,900&family=VT323&display=swap">
@@ -231,6 +232,7 @@ body.t-void a{color:#ff8ae2}
 .vd-logo small{font:11px Silkscreen,monospace;color:#ff8ae2}
 .vd-logo button{margin-left:auto;padding:4px 10px;font:11px Silkscreen,monospace}
 .vd-hero{font:italic 900 clamp(40px,12vw,62px)/.88 "Arial Black","Arial",sans-serif;letter-spacing:-.03em;margin:14px 0 6px;background:linear-gradient(180deg,#fff 0%,#ffd1f5 28%,#c77dff 52%,#fff 56%,#ff7ad9 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1px #3a0a4a;filter:drop-shadow(0 0 8px #ff4fd8aa);transform:rotate(-4deg);transform-origin:left}
+.vd-hero small{display:block;font-size:.42em;letter-spacing:.02em;margin-top:.15em}
 .vd-tag{font:13px Verdana,sans-serif;color:#d9c9ff;max-width:60%}
 .vd-sp{position:absolute;color:#fff;text-shadow:0 0 8px #c77dff,0 0 2px #fff;animation:vdTw 2.4s ease-in-out infinite;pointer-events:none}
 @keyframes vdTw{50%{opacity:.25;transform:scale(.7)}}
@@ -274,6 +276,7 @@ body.t-harry #preview{box-shadow:0 0 0 2px #91dddb,0 0 0 4px #fff,0 0 0 6px #efd
 .hs-tr{position:absolute;left:8px;right:8px;top:52px;overflow:hidden;white-space:nowrap;font:17px VT323,monospace;color:#4a3027;background:#fffbf0cc;border:1px solid #91dddb;padding:1px 0}
 .hs-tr span{display:inline-block;padding-left:100%;animation:rmMq 18s linear infinite}
 .hs-word{position:absolute;left:0;right:0;bottom:30px;text-align:center;font:italic clamp(44px,13vw,70px)/1 "DM Serif Display",Georgia,serif;letter-spacing:.06em;color:#fffaf0;text-shadow:0 0 2px #4a3027,0 0 14px #2fb2a8,0 0 30px #91dddb}
+.hs-name{position:absolute;left:0;right:0;bottom:96px;text-align:center;font:15px VT323,monospace;letter-spacing:.22em;text-transform:uppercase;color:#4a3027;text-shadow:0 0 6px #fffaf0,0 0 2px #fffaf0}
 .hs-sub{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:14px;font:11px VT323,monospace;letter-spacing:.3em;color:#2a9f97}
 .hs-eq{position:absolute;right:8px;top:8px;display:flex;gap:3px;height:40px;align-items:flex-end}
 .hs-eq i{width:6px;border:1px solid #2a9f97;background:linear-gradient(#f7e39a,#91dddb);animation:rmBar 1.4s ease-in-out infinite alternate}
@@ -349,7 +352,7 @@ body.t-paint #preview{box-shadow:2px 2px 0 #2b342b66}
 .pt{background:#bccabb;box-shadow:var(--bv);padding:3px}
 .pt-tb{display:flex;align-items:center;height:20px;padding:0 3px 0 6px;background:linear-gradient(90deg,#3e5a45,#8aa58e);color:#fff;font:700 12px Tahoma,Verdana,sans-serif}
 .pt-tb i{margin-left:auto;width:48px;height:14px;background:var(--wbtn)}
-.pt-menu{display:flex;gap:14px;padding:4px 6px;font-size:14px;align-items:center}
+.pt-menu{display:flex;gap:11px;padding:4px 6px;font-size:14px;align-items:center}
 .pt-menu span:first-letter{text-decoration:underline}
 .pt-menu button{margin-left:auto;padding:2px 8px;font-size:13px}
 .pt-body{display:flex;gap:6px;padding:0 3px 3px}
@@ -432,338 +435,339 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 </section>
 
 <div id="noBt" class="full hide">
-  <div style="font-size:20px;font-weight:600">Open this page in Bluefy</div>
-  <div style="max-width:320px">This browser can't talk to the printer over Bluetooth. On iPhone or iPad, open the page in the <b>Bluefy</b> app. On a computer, use Chrome or Edge.</div>
-  <button id="noBtClose" class="sec">Continue without printer</button>
+  <div style="font-size:20px;font-weight:600">Otwórz tę stronę w Bluefy</div>
+  <div style="max-width:320px">Ta przeglądarka nie potrafi połączyć się z drukarką przez Bluetooth. Na iPhonie lub iPadzie otwórz stronę w aplikacji <b>Bluefy</b>. Na komputerze użyj Chrome lub Edge.</div>
+  <button id="noBtClose" class="sec">Kontynuuj bez drukarki</button>
 </div>
 
 <div id="themeSheet" class="full hide">
-  <div class="tsh">Choose a look</div>
+  <div class="tsh">Wybierz wygląd</div>
   <div id="themeGrid"></div>
-  <button id="themeClose">Close</button>
+  <button id="themeClose">Zamknij</button>
 </div>
 <div id="tbar"></div>
 
 <div id="crop" class="hide">
   <div id="cropChips" class="chips"></div>
   <canvas id="cropC"></canvas>
-  <p class="hint" style="margin:0">Drag the corners or the frame. Pinch to zoom in or out.</p>
-  <div class="row"><button id="cropReset" class="sec">Reset</button><button id="cropCancel" class="sec">Cancel</button><button id="cropDone" style="background:var(--acc);color:var(--accfg);min-width:90px">Done</button></div>
+  <p class="hint" style="margin:0">Przeciągnij rogi albo ramkę. Rozsuń lub zsuń palce, żeby przybliżyć lub oddalić.</p>
+  <div class="row"><button id="cropReset" class="sec">Resetuj</button><button id="cropCancel" class="sec">Anuluj</button><button id="cropDone" style="background:var(--acc);color:var(--accfg);min-width:90px">Gotowe</button></div>
 </div>
 
-<section id="connBox" data-t="Printer">
+<section id="connBox" data-t="Drukarka">
   <div class="row">
-    <button id="btnConnect">Connect printer</button>
-    <span id="conn" class="pill">not connected</span>
+    <button id="btnConnect">Połącz z drukarką</button>
+    <span id="conn" class="pill">nie połączono</span>
   </div>
-  <p id="connHint" class="hint">Turn the printer on, then pick <b>MXW01</b> from the list.</p>
+  <p id="connHint" class="hint">Włącz drukarkę i wybierz z listy <b>MXW01</b>.</p>
 </section>
 
 <div id="stage">
   <canvas id="ed" class="hide"></canvas>
   <canvas id="preview" width="384" height="80"></canvas>
   <div id="queue" class="hide">
-    <button id="qPrev" class="sec" title="Previous photo">‹</button>
+    <button id="qPrev" class="sec" title="Poprzednie zdjęcie">‹</button>
     <div id="qThumbs"></div>
-    <button id="qNext" class="sec" title="Next photo">›</button>
+    <button id="qNext" class="sec" title="Następne zdjęcie">›</button>
   </div>
-  <p id="qInfo" class="hint hide"><span id="qText"></span><button id="qRemove" class="sec">Remove</button></p>
+  <p id="qInfo" class="hint hide"><span id="qText"></span><button id="qRemove" class="sec">Usuń</button></p>
   <div id="edBar" class="tabs hide" style="margin:6px auto 0;max-width:320px">
-    <button id="cvEdit" style="padding:6px">Edit</button>
-    <button id="cvPrev" class="sec" style="padding:6px">Paper preview</button>
+    <button id="cvEdit" style="padding:6px">Edycja</button>
+    <button id="cvPrev" class="sec" style="padding:6px">Podgląd wydruku</button>
   </div>
   <p id="dims" class="hint"></p>
 </div>
 
-<div id="testNote" class="warn hide">Showing a test sheet. <button id="backToPhoto" class="sec" style="padding:4px 10px;font-size:13px;margin-left:6px">Back to photo</button></div>
+<div id="testNote" class="warn hide">Wyświetlam arkusz testowy. <button id="backToPhoto" class="sec" style="padding:4px 10px;font-size:13px;margin-left:6px">Wróć do zdjęcia</button></div>
 
 <div id="kindTabs" class="tabs">
-  <button id="tabPhoto">Photo</button>
-  <button id="tabText" class="sec">Text</button>
-  <button id="tabCanvas" class="sec">Canvas</button>
+  <button id="tabPhoto">Zdjęcie</button>
+  <button id="tabText" class="sec">Tekst</button>
+  <button id="tabCanvas" class="sec">Kolaż</button>
 </div>
 
-<section id="canvasCtl" class="hide" data-t="Canvas">
+<section id="canvasCtl" class="hide" data-t="Kolaż">
   <div class="tools">
-    <button id="cvMove" title="Move">✋</button>
-    <button id="cvPen" class="sec" title="Draw">✏️</button>
-    <button id="cvAddPhoto" class="sec" title="Add photo">+🖼</button>
-    <button id="cvAddText" class="sec" title="Add text">+Aa</button>
-    <button id="cvUndo" class="sec" title="Undo">↶</button>
-    <button id="cvRedo" class="sec" title="Redo">↷</button>
+    <button id="cvMove" title="Przesuwaj">✋</button>
+    <button id="cvPen" class="sec" title="Rysuj">✏️</button>
+    <button id="cvAddPhoto" class="sec" title="Dodaj zdjęcie">+🖼</button>
+    <button id="cvAddText" class="sec" title="Dodaj tekst">+Aa</button>
+    <button id="cvUndo" class="sec" title="Cofnij">↶</button>
+    <button id="cvRedo" class="sec" title="Ponów">↷</button>
   </div>
   <input id="cvFile" type="file" accept="image/*" class="hide">
 
   <div id="cvPaneCanvas">
-    <div class="kv" style="margin:0 0 6px">Canvas size</div>
+    <div class="kv" style="margin:0 0 6px">Rozmiar kolażu</div>
     <div id="cvSizeChips" class="chips"></div>
-    <p class="hint">Add a photo or text. Drag to move, pinch with two fingers to resize and rotate. Things can hang over the edge – only the white area prints. Tap the background photo once before moving it.</p>
+    <p class="hint">Dodaj zdjęcie lub tekst. Przeciągnij, żeby przesunąć; dwoma palcami zmieniasz rozmiar i obracasz. Elementy mogą wystawać poza krawędź – drukuje się tylko biały obszar. Zdjęcie w tle stuknij raz, zanim zaczniesz je przesuwać.</p>
     <div class="row" style="margin-top:10px">
-      <button id="cvPaste" class="sec">Paste picture</button>
-      <button id="cvClear" class="sec">Clear canvas</button>
+      <button id="cvPaste" class="sec">Wklej obrazek</button>
+      <button id="cvClear" class="sec">Wyczyść kolaż</button>
     </div>
   </div>
 
   <div id="cvPanePen" class="hide">
     <div class="chips" id="cvPenColor">
-      <button type="button" data-c="0">Black</button>
-      <button type="button" data-c="1">White</button>
+      <button type="button" data-c="0">Czarny</button>
+      <button type="button" data-c="1">Biały</button>
     </div>
-    <label><span>Width</span><input id="cvPenW" type="range" min="1" max="40" step="1"><span id="cvPenWV" class="val"></span></label>
-    <p class="hint">Draw with one finger. White draws over photos. Undo (↶) removes the last line.</p>
+    <label><span>Grubość</span><input id="cvPenW" type="range" min="1" max="40" step="1"><span id="cvPenWV" class="val"></span></label>
+    <p class="hint">Rysuj jednym palcem. Białym możesz rysować po zdjęciach. Cofnij (↶) usuwa ostatnią linię.</p>
   </div>
 
   <div id="cvPanePhoto" class="hide">
-    <div class="kv" style="margin:0 0 6px">Style of this picture</div>
+    <div class="kv" style="margin:0 0 6px">Styl tego obrazka</div>
     <div id="cvPStyle" class="chips"></div>
     <p id="cvPHint" class="hint"></p>
-    <label><span>Brightness</span><input id="cvPBright" type="range" min="-100" max="100"><span id="cvPBrightV" class="val"></span></label>
-    <label><span>Contrast</span><input id="cvPContrast" type="range" min="-100" max="100"><span id="cvPContrastV" class="val"></span></label>
-    <label><span>Sharpening</span><input id="cvPDetail" type="range" min="0" max="2" step="0.1"><span id="cvPDetailV" class="val"></span></label>
-    <label><span>Colour filter</span>
+    <label><span>Jasność</span><input id="cvPBright" type="range" min="-100" max="100"><span id="cvPBrightV" class="val"></span></label>
+    <label><span>Kontrast</span><input id="cvPContrast" type="range" min="-100" max="100"><span id="cvPContrastV" class="val"></span></label>
+    <label><span>Wyostrzenie</span><input id="cvPDetail" type="range" min="0" max="2" step="0.1"><span id="cvPDetailV" class="val"></span></label>
+    <label><span>Filtr barwny</span>
       <select id="cvPFilter">
-        <option value="neutral">Neutral</option>
-        <option value="orange">Orange (darker sky, lighter skin)</option>
-        <option value="red">Red (dramatic sky)</option>
-        <option value="green">Green (foliage)</option>
+        <option value="neutral">Neutralny</option>
+        <option value="orange">Pomarańczowy (ciemniejsze niebo, jaśniejsza skóra)</option>
+        <option value="red">Czerwony (dramatyczne niebo)</option>
+        <option value="green">Zielony (liście i trawa)</option>
       </select>
     </label>
     <div class="row" style="margin-top:8px">
-      <button id="cvCrop" class="sec">✂︎ Crop &amp; zoom</button>
-      <button id="cvFill" class="sec">Fill canvas</button>
+      <button id="cvCrop" class="sec">✂︎ Kadruj</button>
+      <button id="cvFill" class="sec">Wypełnij kolaż</button>
       <button id="cvRot90" class="sec">↻ 90°</button>
     </div>
-    <div class="kv" style="margin:10px 0 6px">Blend</div>
+    <div class="kv" style="margin:10px 0 6px">Mieszanie</div>
     <div id="cvBlend" class="chips">
-      <button type="button" data-b="">Normal</button>
-      <button type="button" data-b="mul">Multiply</button>
+      <button type="button" data-b="">Zwykłe</button>
+      <button type="button" data-b="mul">Mnożenie</button>
     </div>
     <p id="cvBlendHint" class="hint"></p>
   </div>
 
   <div id="cvPaneText" class="hide">
-    <textarea id="cvTxt" rows="2" placeholder="Type text… an emoji on its own makes a sticker 🎄"></textarea>
+    <textarea id="cvTxt" rows="2" placeholder="Wpisz tekst… samo emoji robi naklejkę 🎄"></textarea>
   <div class="chips fmt" style="margin-top:6px">
       <button type="button" id="cvFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
       <button type="button" id="cvFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
       <button type="button" id="cvFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
   </div>
-    <p class="hint" style="margin:4px 0 0">Select words and tap B, I or U. The box shows markers (**bold**, //italic//, __underlined__); the preview shows the formatting.</p>
+    <p class="hint" style="margin:4px 0 0">Zaznacz słowa i stuknij B, I albo U. W polu widać znaczniki (**pogrubienie**, //kursywa//, __podkreślenie__), a podgląd pokazuje gotowe formatowanie.</p>
     <div id="cvFonts" class="chips" style="margin-top:8px"></div>
-    <label style="margin-top:10px"><span>Size</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
+    <label style="margin-top:10px"><span>Rozmiar</span><input id="cvSize" type="range" min="8" max="600" step="1"><span id="cvSizeV" class="val"></span></label>
     <div class="chips">
       <span id="cvAlign" class="chips">
-        <button type="button" data-a="left">Left</button>
-        <button type="button" data-a="center">Centre</button>
-        <button type="button" data-a="right">Right</button>
+        <button type="button" data-a="left">Do lewej</button>
+        <button type="button" data-a="center">Do środka</button>
+        <button type="button" data-a="right">Do prawej</button>
       </span>
       <span id="cvTColor" class="chips">
-        <button type="button" data-c="0">Black</button>
-        <button type="button" data-c="1">White</button>
+        <button type="button" data-c="0">Czarny</button>
+        <button type="button" data-c="1">Biały</button>
       </span>
-      <button type="button" id="cvOutline">Outline</button>
+      <button type="button" id="cvOutline">Obrys</button>
     </div>
-    <div class="kv" style="margin:10px 0 6px">Blend</div>
+    <div class="kv" style="margin:10px 0 6px">Mieszanie</div>
     <div id="cvTBlend" class="chips">
-      <button type="button" data-b="">Normal</button>
-      <button type="button" data-b="mul">Multiply</button>
+      <button type="button" data-b="">Zwykłe</button>
+      <button type="button" data-b="mul">Mnożenie</button>
     </div>
     <p id="cvTBlendHint" class="hint"></p>
-    <label id="cvOlRow" class="hide"><span>Outline width</span><input id="cvOlW" type="range" min="1" max="20" step="1"><span id="cvOlWV" class="val"></span></label>
+    <label id="cvOlRow" class="hide"><span>Grubość obrysu</span><input id="cvOlW" type="range" min="1" max="20" step="1"><span id="cvOlWV" class="val"></span></label>
     <div id="cvEmoBox" class="sub hide">
-      <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="cvEReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
+      <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Wygląd emoji</div><button type="button" id="cvEReset" class="sec" style="padding:4px 10px;font-size:13px">Resetuj</button></div>
       <div id="cvEStyle" class="chips" style="margin-top:6px"></div>
-      <label><span>Brightness</span><input id="cvEBright" type="range" min="-100" max="100"><span id="cvEBrightV" class="val"></span></label>
-      <label><span>Contrast</span><input id="cvEContrast" type="range" min="-100" max="100"><span id="cvEContrastV" class="val"></span></label>
-      <label><span>Sharpening</span><input id="cvEDetail" type="range" min="0" max="2" step="0.1"><span id="cvEDetailV" class="val"></span></label>
-      <label><span>Colour filter</span>
+      <label><span>Jasność</span><input id="cvEBright" type="range" min="-100" max="100"><span id="cvEBrightV" class="val"></span></label>
+      <label><span>Kontrast</span><input id="cvEContrast" type="range" min="-100" max="100"><span id="cvEContrastV" class="val"></span></label>
+      <label><span>Wyostrzenie</span><input id="cvEDetail" type="range" min="0" max="2" step="0.1"><span id="cvEDetailV" class="val"></span></label>
+      <label><span>Filtr barwny</span>
         <select id="cvEFilter">
-          <option value="neutral">Neutral</option>
-          <option value="orange">Orange (lighter reds &amp; skin)</option>
-          <option value="red">Red (lightest reds)</option>
-          <option value="green">Green (lighter greens)</option>
+          <option value="neutral">Neutralny</option>
+          <option value="orange">Pomarańczowy (jaśniejsze czerwienie i skóra)</option>
+          <option value="red">Czerwony (najjaśniejsze czerwienie)</option>
+          <option value="green">Zielony (jaśniejsze zielenie)</option>
         </select>
       </label>
     </div>
   </div>
 
   <div id="cvObjRow" class="row sub hide">
-    <button id="cvTop" class="sec">Top</button>
-    <button id="cvFwd" class="sec">Forward</button>
-    <button id="cvBack" class="sec">Back</button>
-    <button id="cvBottom" class="sec">Bottom</button>
-    <button id="cvDup" class="sec">Copy</button>
-    <button id="cvDel" class="sec">Delete</button>
+    <button id="cvTop" class="sec">Na wierzch</button>
+    <button id="cvFwd" class="sec">Wyżej</button>
+    <button id="cvBack" class="sec">Niżej</button>
+    <button id="cvBottom" class="sec">Na spód</button>
+    <button id="cvDup" class="sec">Duplikuj</button>
+    <button id="cvDel" class="sec">Usuń</button>
   </div>
 </section>
 
-<section id="textCtl" class="hide" data-t="Text">
-  <textarea id="txt" rows="4" placeholder="Type something… emojis work too 🎄"></textarea>
+<section id="textCtl" class="hide" data-t="Tekst">
+  <textarea id="txt" rows="4" placeholder="Napisz coś… emoji też działają 🎄"></textarea>
   <div class="chips fmt" style="margin-top:6px">
       <button type="button" id="tFmtB" data-m="**" style="font-weight:700;min-width:40px">B</button>
       <button type="button" id="tFmtI" data-m="//" style="font-style:italic;font-family:Georgia,serif;min-width:40px">I</button>
       <button type="button" id="tFmtU" data-m="__" style="text-decoration:underline;min-width:40px">U</button>
   </div>
-  <p class="hint" style="margin:4px 0 0">Select words and tap B, I or U. The box shows markers (**bold**, //italic//, __underlined__); the preview shows the formatting.</p>
+  <p class="hint" style="margin:4px 0 0">Zaznacz słowa i stuknij B, I albo U. W polu widać znaczniki (**pogrubienie**, //kursywa//, __podkreślenie__), a podgląd pokazuje gotowe formatowanie.</p>
   <div id="textParts" class="warn hide"></div>
-  <div class="kv" style="margin:8px 0 6px">Font</div>
+  <div class="kv" style="margin:8px 0 6px">Czcionka</div>
   <div id="fontChips" class="chips"></div>
-  <label style="margin-top:10px"><span>Size</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
+  <label style="margin-top:10px"><span>Rozmiar</span><input id="tsize" type="range" min="14" max="160" step="2" value="40"><span id="tsizeV" class="val"></span></label>
   <div class="chips">
     <span id="alignChips" class="chips">
-      <button type="button" data-a="left">Left</button>
-      <button type="button" data-a="center">Centre</button>
-      <button type="button" data-a="right">Right</button>
+      <button type="button" data-a="left">Do lewej</button>
+      <button type="button" data-a="center">Do środka</button>
+      <button type="button" data-a="right">Do prawej</button>
     </span>
   </div>
   <div id="emojiBox" class="hide" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-    <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Emoji look</div><button type="button" id="eReset" class="sec" style="padding:4px 10px;font-size:13px">Reset</button></div>
+    <div class="row" style="justify-content:space-between"><div class="kv" style="margin:0">Wygląd emoji</div><button type="button" id="eReset" class="sec" style="padding:4px 10px;font-size:13px">Resetuj</button></div>
     <div id="eStyleChips" class="chips" style="margin-top:6px"></div>
-    <label><span>Brightness</span><input id="eBright" type="range" min="-100" max="100"><span id="eBrightV" class="val"></span></label>
-    <label><span>Contrast</span><input id="eContrast" type="range" min="-100" max="100"><span id="eContrastV" class="val"></span></label>
-    <label><span>Sharpening</span><input id="eDetail" type="range" min="0" max="2" step="0.1"><span id="eDetailV" class="val"></span></label>
-    <label><span>Colour filter</span>
+    <label><span>Jasność</span><input id="eBright" type="range" min="-100" max="100"><span id="eBrightV" class="val"></span></label>
+    <label><span>Kontrast</span><input id="eContrast" type="range" min="-100" max="100"><span id="eContrastV" class="val"></span></label>
+    <label><span>Wyostrzenie</span><input id="eDetail" type="range" min="0" max="2" step="0.1"><span id="eDetailV" class="val"></span></label>
+    <label><span>Filtr barwny</span>
       <select id="eFilter">
-        <option value="neutral">Neutral</option>
-        <option value="orange">Orange (lighter reds &amp; skin)</option>
-        <option value="red">Red (lightest reds)</option>
-        <option value="green">Green (lighter greens)</option>
+        <option value="neutral">Neutralny</option>
+        <option value="orange">Pomarańczowy (jaśniejsze czerwienie i skóra)</option>
+        <option value="red">Czerwony (najjaśniejsze czerwienie)</option>
+        <option value="green">Zielony (jaśniejsze zielenie)</option>
       </select>
     </label>
   </div>
 </section>
 
-<section id="photoCtl" data-t="Photo">
+<section id="photoCtl" data-t="Zdjęcie">
   <div class="row" style="margin-bottom:10px">
-    <button id="btnFile" style="flex:1">Choose photos</button>
-    <button id="btnAddPhotos" class="sec" title="Add more photos to the queue">＋</button>
-    <button id="crop1" class="sec" title="Crop and zoom">✂︎</button>
-    <button id="rot" class="sec" title="Rotate">↻</button>
+    <button id="btnFile" style="flex:1">Wybierz zdjęcia</button>
+    <button id="btnAddPhotos" class="sec" title="Dodaj kolejne zdjęcia">＋</button>
+    <button id="crop1" class="sec" title="Kadruj i przybliż">✂︎</button>
+    <button id="rot" class="sec" title="Obróć">↻</button>
     <input id="file" type="file" accept="image/*" multiple class="hide">
   </div>
-  <div class="kv" style="margin:0 0 6px">Layout</div>
+  <div class="kv" style="margin:0 0 6px">Układ</div>
   <div id="layoutChips" class="chips" style="margin-bottom:8px">
-    <button type="button" data-n="1">Single</button>
-    <button type="button" data-n="2">Poster 2×2</button>
+    <button type="button" data-n="1">Pojedynczo</button>
+    <button type="button" data-n="2">Plakat 2×2</button>
     <button type="button" data-n="3">3×3</button>
     <button type="button" data-n="4">4×4</button>
   </div>
   <div id="gapBox" class="hide" style="margin-bottom:10px">
     <div id="gapChips" class="chips">
-      <button type="button" data-g="window">Window (white frames)</button>
-      <button type="button" data-g="puzzle">Puzzle (no gaps)</button>
+      <button type="button" data-g="window">Okno (białe ramki)</button>
+      <button type="button" data-g="puzzle">Puzzle (bez odstępów)</button>
     </div>
     <p id="gapHint" class="hint"></p>
   </div>
   <div id="styleBox" style="margin:0 0 8px">
-    <div class="kv" style="margin:0 0 6px">Style</div>
+    <div class="kv" style="margin:0 0 6px">Styl</div>
     <div id="styleChips" class="chips"></div>
     <p id="styleHint" class="hint"></p>
   </div>
-  <div id="hdNote" class="warn hide">HD mode (experimental) is on. Switch it off under Advanced.</div>
-  <label><span>Brightness</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
-  <label><span>Contrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
-  <label><span>Sharpening</span><input id="detail" type="range" min="0" max="2" step="0.1" value="0.6"><span id="detailV" class="val">0.6</span></label>
-  <label><span>Colour filter</span>
+  <div id="hdNote" class="warn hide">Tryb HD (eksperymentalny) jest włączony. Wyłączysz go w sekcji Zaawansowane.</div>
+  <label><span>Jasność</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
+  <label><span>Kontrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
+  <label><span>Wyostrzenie</span><input id="detail" type="range" min="0" max="2" step="0.1" value="0.6"><span id="detailV" class="val">0.6</span></label>
+  <label><span>Filtr barwny</span>
     <select id="bwfilter">
-      <option value="neutral">Neutral</option>
-      <option value="orange" selected>Orange (darker sky, lighter skin)</option>
-      <option value="red">Red (dramatic sky)</option>
-      <option value="green">Green (foliage)</option>
+      <option value="neutral">Neutralny</option>
+      <option value="orange" selected>Pomarańczowy (ciemniejsze niebo, jaśniejsza skóra)</option>
+      <option value="red">Czerwony (dramatyczne niebo)</option>
+      <option value="green">Zielony (liście i trawa)</option>
     </select>
   </label>
 </section>
 
 <div id="toast" class="hide"></div>
-<button id="btnPrint" class="big" disabled>Print</button>
+<button id="btnPrint" class="big" disabled>Drukuj</button>
 <progress id="prog" value="0" max="1" class="hide"></progress>
 <div id="printingOverlay" class="hide" style="position:fixed;inset:0;background:rgba(29,27,24,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:10;padding:24px;text-align:center">
-  <div id="overlayTitle" style="font-size:20px;font-weight:600">Printing…</div>
-  <div style="font-size:15px;max-width:320px">Keep this screen open until the print is finished. Switching apps or locking the phone pauses sending, and the print gets cut off.</div>
+  <div id="overlayTitle" style="font-size:20px;font-weight:600">Drukuję…</div>
+  <div style="font-size:15px;max-width:320px">Nie zamykaj tego ekranu, dopóki wydruk się nie skończy. Przełączenie aplikacji albo zablokowanie telefonu wstrzymuje wysyłanie i wydruk zostanie ucięty.</div>
   <progress id="prog2" value="0" max="1" style="width:240px"></progress>
   <div id="overlayMsg" class="hide" style="font-size:14px;max-width:320px;color:#f0d78c"></div>
-  <button id="btnStop" class="sec hide">Stop</button>
+  <button id="btnStop" class="sec hide">Zatrzymaj</button>
 </div>
 
-<button id="themeLink" class="link">🎨 Change the look</button>
-<button id="advToggle" class="link">Advanced ▾</button>
+<button id="themeLink" class="link">🎨 Zmień wygląd</button>
+<button id="advToggle" class="link">Zaawansowane ▾</button>
 <div id="adv" class="hide">
   <section>
-    <h2>Experimental</h2>
-    <label><span>HD grayscale (4-bit)</span><input id="hdOn" type="checkbox"></label>
-    <p class="hint">Slower, heats the printer and uses about 8% battery per print. Styles are not available in HD.</p>
+    <h2>Eksperymentalne</h2>
+    <label><span>Skala szarości HD (4-bit)</span><input id="hdOn" type="checkbox"></label>
+    <p class="hint">Wolniej, mocno grzeje drukarkę i zużywa ok. 8% baterii na wydruk. Style nie działają w HD.</p>
   </section>
 
   <section>
-    <h2>Image tuning</h2>
-    <label id="methodRow"><span>Dithering (Standard style)</span>
+    <h2>Strojenie obrazu</h2>
+    <label id="methodRow"><span>Rastrowanie (styl Standard)</span>
       <select id="method">
         <option value="floyd">Floyd–Steinberg</option>
         <option value="atkinson">Atkinson</option>
         <option value="bayer">Bayer 4×4</option>
-        <option value="halftone">Halftone</option>
-        <option value="threshold">Threshold</option>
+        <option value="halftone">Półton</option>
+        <option value="threshold">Próg</option>
       </select>
     </label>
-    <label><span id="gainLabel">Dot-gain fix</span><input id="gain" type="range" min="1" max="6" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
+    <label><span id="gainLabel">Korekta rozlewania kropek</span><input id="gain" type="range" min="1" max="6" step="0.1" value="2.5"><span id="gainV" class="val"></span></label>
     <div class="tabs" style="margin-top:8px">
-      <button id="viewPaper" style="padding:6px">Paper look</button>
-      <button id="viewDots" class="sec" style="padding:6px">Exact dots</button>
+      <button id="viewPaper" style="padding:6px">Jak na papierze</button>
+      <button id="viewDots" class="sec" style="padding:6px">Dokładne kropki</button>
     </div>
-    <label id="spreadRow"><span>Simulated dot size</span><input id="spread" type="range" min="1" max="2.2" step="0.05" value="1.5"><span id="spreadV" class="val"></span></label>
+    <label id="spreadRow"><span>Symulowany rozmiar kropki</span><input id="spread" type="range" min="1" max="2.2" step="0.05" value="1.5"><span id="spreadV" class="val"></span></label>
   </section>
 
   <section>
-    <h2>Test sheet</h2>
-    <button id="btnTest" class="sec">Show test sheet</button>
-    <p class="hint">Uses the current mode (1-bit or HD). Print it with the main Print button.</p>
+    <h2>Arkusz testowy</h2>
+    <button id="btnTest" class="sec">Pokaż arkusz testowy</button>
+    <p class="hint">Używa bieżącego trybu (1-bit albo HD). Drukujesz go głównym przyciskiem Drukuj.</p>
   </section>
 
   <section>
-    <h2>Printer</h2>
+    <h2>Drukarka</h2>
     <div class="row">
-      <button id="btnStatus" class="sec" disabled>Status</button>
-      <button id="btnBattery" class="sec" disabled>Battery (raw)</button>
+      <button id="btnStatus" class="sec" disabled>Stan</button>
+      <button id="btnBattery" class="sec" disabled>Bateria (surowe)</button>
     </div>
     <div id="statusOut" class="kv"></div>
   </section>
 
   <section>
-    <h2>Print settings</h2>
-    <label><span>Feed after (lines)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
-    <label><span>Chunk size (bytes)</span>
+    <h2>Ustawienia drukowania</h2>
+    <label><span>Wysuw po wydruku (linie)</span><input id="feed" type="number" min="0" max="400" step="10" value="60"></label>
+    <label><span>Rozmiar paczki (bajty)</span>
       <select id="chunk"><option>20</option><option>48</option><option>96</option><option>128</option><option>180</option><option selected>182</option><option>192</option></select>
     </label>
-    <label><span>Delay per chunk (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
-    <label><span>Printer buffer limit (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="16"></label>
-    <label><span>Print speed 1-bit (lines/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
-    <label><span>Print speed HD (lines/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="15"></label>
-    <label><span>Wait until head ≤ (°C, 0 = off)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
-    <label><span>Also wait in 1-bit mode</span><input id="coolAll" type="checkbox" checked></label>
-    <label><span>Ignore status errors</span><input id="ignoreErr" type="checkbox"></label>
-    <label><span>Paper margin per side (mm, posters)</span><input id="marginMm" type="number" min="0" max="10" step="0.5" value="4.5"></label>
-    <p class="hint">If printing stops halfway or comes out garbled, lower the chunk size or raise the delay.</p>
+    <label><span>Przerwa między paczkami (ms)</span><input id="delay" type="number" min="0" max="200" value="15"></label>
+    <label><span>Limit bufora drukarki (KB)</span><input id="bufLimit" type="number" min="4" max="64" value="16"></label>
+    <label><span>Prędkość 1-bit (linie/s)</span><input id="rate1" type="number" min="5" max="100" value="30"></label>
+    <label><span>Prędkość HD (linie/s)</span><input id="rateHd" type="number" min="5" max="60" step="0.5" value="15"></label>
+    <label><span>Czekaj, aż głowica ≤ (°C, 0 = wył.)</span><input id="coolTo" type="number" min="0" max="70" value="35"></label>
+    <label><span>Czekaj też w trybie 1-bit</span><input id="coolAll" type="checkbox" checked></label>
+    <label><span>Ignoruj błędy stanu</span><input id="ignoreErr" type="checkbox"></label>
+    <label><span>Margines papieru z boku (mm, plakaty)</span><input id="marginMm" type="number" min="0" max="10" step="0.5" value="4.5"></label>
+    <p class="hint">Jeśli wydruk urywa się w połowie albo wychodzą krzaki, zmniejsz rozmiar paczki lub zwiększ przerwę.</p>
   </section>
 
   <section>
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Log</h2><button id="btnCopy" class="sec" style="padding:6px 10px;font-size:13px">Copy log for Kacper</button></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Log</h2><button id="btnCopy" class="sec" style="padding:6px 10px;font-size:13px">Skopiuj log dla Kacpra</button></div>
     <pre id="log" style="margin-top:8px"></pre>
   </section>
 
   <section>
-    <h2>Reset</h2>
-    <button id="btnReset" class="sec">Reset everything to defaults</button>
-    <p class="hint">Puts all sliders, styles and print settings back to how they came. Photos aren't affected.</p>
+    <h2>Przywracanie</h2>
+    <button id="btnReset" class="sec">Przywróć wszystko do domyślnych</button>
+    <p class="hint">Ustawia wszystkie suwaki, style i ustawienia drukowania tak jak na początku. Zdjęć to nie dotyczy.</p>
   </section>
 </div>
 
 <script>
 'use strict';
-const VERSION = 'v0.40';
+const VERSION = 'v0.41';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.41', ['Polish translation of the whole interface (the log stays in English) and the new name: Pierdzinka Printing Studio, shown in every look']],
   ['v0.40', ['While the printer cools down, it now shows roughly how much time is left, worked out from how fast it has cooled so far']],
   ['v0.39', ['Several photos at once: pick more than one in "Choose photos" (or add more with ＋). They all print one after another with the same settings, with a short cool-down pause in between. Flip through them with ‹ › or the little pictures under the preview; crop and turn each one on its own']],
   ['v0.38', ['New looks! Tap "🎨 Change the look" at the bottom (or the button in the header) and pick one: Paper, Rosemary, Pocket LCD, void.exe, Harry, Dear OS, Paint 98 or Max Verstappen. Your choice is remembered']],
@@ -801,6 +805,8 @@ const HD_PRINT = [0, 0, 0, 0.10, 0.22, 0.33, 0.39, 0.49, 0.56, 0.63, 0.71, 0.87,
 const U = s => `0000${s}-0000-1000-8000-00805f9b34fb`;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Polish plural: pl(5, 'zdjęcie', 'zdjęcia', 'zdjęć') → 'zdjęć'.
+const pl = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
 const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join(' ');
 
 let dev = null, ctrl = null, dataCh = null, notifCh = null, busy = false;
@@ -815,8 +821,8 @@ function log(...a) {
   el.scrollTop = el.scrollHeight;
 }
 $('btnCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('log').textContent); log('Log copied.'); notify('Log copied – paste it into a message to Kacper.', 'ok'); }
-  catch { log('Copy failed – select the text manually.'); notify('Copying failed – select the log text by hand.', 'bad'); }
+  try { await navigator.clipboard.writeText($('log').textContent); log('Log copied.'); notify('Log skopiowany – wklej go w wiadomości do Kacpra.', 'ok'); }
+  catch { log('Copy failed – select the text manually.'); notify('Nie udało się skopiować – zaznacz tekst logu ręcznie.', 'bad'); }
 };
 
 // ---------- messages for the user ----------
@@ -902,10 +908,10 @@ function onNotify(e) {
 // ---------- connection ----------
 let battery = null;
 function setConn(on) {
-  const name = dev && dev.name || 'printer';
-  $('conn').textContent = on ? `${name}${battery != null ? ` · 🔋 ${battery}%` : ''}` : 'not connected';
+  const name = dev && dev.name || 'drukarka';
+  $('conn').textContent = on ? `${name}${battery != null ? ` · 🔋 ${battery}%` : ''}` : 'nie połączono';
   $('conn').classList.toggle('on', on);
-  $('btnConnect').textContent = on ? 'Disconnect' : 'Connect printer';
+  $('btnConnect').textContent = on ? 'Rozłącz' : 'Połącz z drukarką';
   $('connHint').classList.toggle('hide', on);
   for (const id of ['btnStatus', 'btnBattery', 'btnPrint']) $(id).disabled = !on || busy;
 }
@@ -923,7 +929,7 @@ async function connect() {
     dev = await navigator.bluetooth.requestDevice(opts);
     dev.addEventListener('gattserverdisconnected', () => {
       log('Disconnected.'); ctrl = dataCh = notifCh = null; battery = null; setConn(false);
-      if (!busy) notify('The printer disconnected. Tap "Connect printer" to connect again.', 'info');
+      if (!busy) notify('Drukarka się rozłączyła. Stuknij „Połącz z drukarką”, żeby połączyć ponownie.', 'info');
     });
     log('Selected', dev.name || '(unnamed)');
     const gatt = await dev.gatt.connect();
@@ -941,7 +947,7 @@ async function connect() {
     log('Connect failed:', err.message);
     setConn(false);
     // NotFoundError = the device list was closed without choosing anything: not worth a message.
-    if (err.name !== 'NotFoundError') notify('Couldn\'t connect to the printer. Make sure it\'s on and close by, then try again.', 'bad');
+    if (err.name !== 'NotFoundError') notify('Nie udało się połączyć z drukarką. Sprawdź, czy jest włączona i blisko, i spróbuj jeszcze raz.', 'bad');
   }
 }
 $('btnConnect').onclick = () => {
@@ -951,13 +957,14 @@ $('btnConnect').onclick = () => {
 
 // ---------- status ----------
 const ERR = { 1: 'no paper', 9: 'no paper', 4: 'overheated', 8: 'low battery' };
+const ERR_PL = { 1: 'brak papieru', 9: 'brak papieru', 4: 'przegrzana', 8: 'słaba bateria' };
 const ERR_HELP = {
-  1: 'The printer is out of paper – put in a new roll and close the lid.',
-  9: 'The printer is out of paper – put in a new roll and close the lid.',
-  4: 'The printer is too hot. Give it a few minutes to cool down.',
-  8: 'The printer battery is low. Charge it, then try again.'
+  1: 'W drukarce skończył się papier – włóż nową rolkę i zamknij klapkę.',
+  9: 'W drukarce skończył się papier – włóż nową rolkę i zamknij klapkę.',
+  4: 'Drukarka jest za gorąca. Daj jej kilka minut, żeby ostygła.',
+  8: 'Bateria drukarki jest prawie pusta. Naładuj ją i spróbuj ponownie.'
 };
-const printerProblem = s => ERR_HELP[s.err] || `The printer reports a problem (code ${s.err}). Check the paper and the lid, or turn it off and on again.`;
+const printerProblem = s => ERR_HELP[s.err] || `Drukarka zgłasza problem (kod ${s.err}). Sprawdź papier i klapkę albo wyłącz ją i włącz ponownie.`;
 function parseStatus(p) {
   const s = { raw: hex(p) };
   // Offsets from the protocol notes count from the packet start; the payload starts 6 bytes in.
@@ -972,10 +979,10 @@ async function readStatus() {
 }
 function showStatus(s) {
   if (s.errFlag === undefined) {
-    $('statusOut').innerHTML = `Status reply (unparsed): <b>${s.raw}</b>`;
+    $('statusOut').innerHTML = `Odpowiedź stanu (nieodczytana): <b>${s.raw}</b>`;
   } else {
-    const err = s.errFlag ? `<b style="color:var(--bad)">error ${s.err} (${ERR[s.err] || 'unknown'})</b>` : '<b style="color:var(--ok)">OK</b>';
-    $('statusOut').innerHTML = `${s.state ? 'Printing' : 'Idle'} · battery <b>${s.battery}%</b> · head <b>${s.temp} °C</b> · ${err}`;
+    const err = s.errFlag ? `<b style="color:var(--bad)">błąd ${s.err} (${ERR_PL[s.err] || 'nieznany'})</b>` : '<b style="color:var(--ok)">OK</b>';
+    $('statusOut').innerHTML = `${s.state ? 'Drukuje' : 'Czeka'} · bateria <b>${s.battery}%</b> · głowica <b>${s.temp} °C</b> · ${err}`;
     if (s.battery !== battery) { battery = s.battery; setConn(!!(dev && dev.gatt.connected)); }
   }
   return s;
@@ -1120,14 +1127,14 @@ function buildHdTestSheet() {
     for (let i = 0; i < g.length; i++) if (t[i] < 128) g[i] = 0;
   };
   textMask(() => {
-    x.font = 'bold 22px system-ui,sans-serif'; x.fillText('MXW01 HD test sheet', 4, 4);
+    x.font = 'bold 22px system-ui,sans-serif'; x.fillText('MXW01 – arkusz testowy HD', 4, 4);
     x.font = '14px system-ui,sans-serif';
-    x.fillText(`4-bit grayscale · ${new Date().toLocaleDateString()}`, 4, 30);
-    x.fillText('16-step wedge (ink level 0 → 15)', 4, 56);
+    x.fillText(`4-bitowa skala szarości · ${new Date().toLocaleDateString('pl-PL')}`, 4, 30);
+    x.fillText('klin 16 stopni (poziom czerni 0 → 15)', 4, 56);
     for (let k = 0; k < 16; k++) x.fillText(String(k), k * 24 + (k < 10 ? 8 : 4), 120);
-    x.fillText('smooth gradient, no error spreading', 4, 146);
-    x.fillText('smooth gradient, error spreading', 4, 218);
-    x.fillText('soft circle', 4, 290);
+    x.fillText('płynny gradient, bez rozpraszania błędu', 4, 146);
+    x.fillText('płynny gradient, z rozpraszaniem błędu', 4, 218);
+    x.fillText('miękkie koło', 4, 290);
   });
   const fill = (x0, y0, w, h, fn) => { for (let yy = y0; yy < y0 + h; yy++) for (let xx = x0; xx < x0 + w; xx++) g[yy * W + xx] = fn(xx, yy); };
   for (let k = 0; k < 16; k++) fill(k * 24, 74, 24, 44, () => 255 - k * 17);         // step wedge
@@ -1181,7 +1188,7 @@ function localContrast(g, w, h, amount, r = 4) {
   for (let i = 0; i < g.length; i++) out[i] = Math.max(0, Math.min(255, g[i] + amount * (g[i] - blur[i])));
   return out;
 }
-const METHODS = [['threshold', 'Threshold'], ['bayer', 'Bayer 4×4'], ['halftone', 'Halftone'], ['floyd', 'Floyd–Steinberg'], ['atkinson', 'Atkinson']];
+const METHODS = [['threshold', 'Próg'], ['bayer', 'Bayer 4×4'], ['halftone', 'Półton'], ['floyd', 'Floyd–Steinberg'], ['atkinson', 'Atkinson']];
 
 function buildTestSheet() {
   const H = 640, c = document.createElement('canvas');
@@ -1190,9 +1197,9 @@ function buildTestSheet() {
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
   x.fillStyle = '#000'; x.strokeStyle = '#000'; x.textBaseline = 'top';
   x.font = 'bold 22px system-ui,sans-serif';
-  x.fillText('MXW01 test sheet', 4, 4);
+  x.fillText('MXW01 – arkusz testowy', 4, 4);
   x.font = '14px system-ui,sans-serif';
-  x.fillText(`raw dots, no compensation · ${new Date().toLocaleDateString()}`, 4, 30);
+  x.fillText(`surowe kropki, bez kompensacji · ${new Date().toLocaleDateString('pl-PL')}`, 4, 30);
 
   // width ruler: edge markers + ticks every 8 dots, long ticks every 48
   x.fillRect(0, 52, W, 1);
@@ -1206,7 +1213,7 @@ function buildTestSheet() {
   for (const [m, label] of METHODS) { x.fillText(label, 4, y); bands.push([m, y + 17]); y += 57; }
 
   // line thickness block (y 362–408)
-  x.fillText('lines 1–4', 4, 362);
+  x.fillText('linie 1–4', 4, 362);
   let ly = 382;
   for (let t = 1; t <= 4; t++) { x.fillRect(4, ly, 180, t); ly += t + 6; }
   let vx = 200;
@@ -1223,13 +1230,13 @@ function buildTestSheet() {
   x.beginPath(); x.arc(84, 500, 76, 0, Math.PI * 2); x.stroke();
   x.beginPath(); x.moveTo(5, 421); x.lineTo(163, 579); x.moveTo(163, 421); x.lineTo(5, 579); x.stroke();
   x.fillRect(180, 420, 64, 64);
-  x.fillText('solid', 252, 444);
+  x.fillText('pełne', 252, 444);
   x.font = '10px system-ui,sans-serif'; x.fillText('10px Zażółć gęślą jaźń 123', 180, 496);
   x.font = '14px system-ui,sans-serif'; x.fillText('14px Zażółć gęślą 123', 180, 514);
   x.font = '18px system-ui,sans-serif'; x.fillText('18px Zażółć 123', 180, 536);
   x.font = '12px system-ui,sans-serif';
-  x.fillText('square 160×160 dots = 20×20 mm at 8 dots/mm', 4, 592);
-  x.fillText('— end —', 160, 614);
+  x.fillText('kwadrat 160×160 kropek = 20×20 mm przy 8 kropkach/mm', 4, 592);
+  x.fillText('— koniec —', 156, 614);
 
   const bits = dither(grayOf(x, W, H), W, H, 'threshold');
   const BH = 34, grad = new Float32Array(W * BH);
@@ -1243,18 +1250,18 @@ function buildTestSheet() {
 // Ported from the Termolab workshop. Tone and dot-gain compensation stay with this page's own,
 // calibrated controls (colour filter, brightness/contrast, dot-gain fix); each style sets the rest.
 const STYLES = {
-  standard: { n: 'Standard', h: 'The calibrated everyday look. Sharpening works best on real photos.' },
-  rycina:   { n: 'Engraving', h: 'Strong local contrast and sharpening, Floyd–Steinberg. Crisp, etched look.',
+  standard: { n: 'Standard', h: 'Skalibrowany wygląd na co dzień. Wyostrzenie działa najlepiej na prawdziwych zdjęciach.' },
+  rycina:   { n: 'Rycina', h: 'Mocny kontrast lokalny i wyostrzenie, Floyd–Steinberg. Wyraźny, grawerowany wygląd.',
               v: { denoise: .25, levels: true, clahe: 2.5, claheMix: 1, clarity: .9, sharp: 1, contrast: .05, bright: 0, black: .04, white: .9, post: 0, invert: false, algo: 'fs', serp: true, edges: 0 } },
-  zdjecie:  { n: 'Soft photo', h: 'Gentler, smooth transitions (Jarvis–Judice–Ninke). Good for faces.',
+  zdjecie:  { n: 'Miękkie zdjęcie', h: 'Łagodniej, z płynnymi przejściami (Jarvis–Judice–Ninke). Dobre do twarzy.',
               v: { denoise: .2, levels: true, clahe: 1.8, claheMix: .6, clarity: .4, sharp: .5, contrast: 0, bright: 0, black: .02, white: .96, post: 0, invert: false, algo: 'jarvis', serp: true, edges: 0 } },
-  gazeta:   { n: 'Newspaper', h: 'Clustered-dot raster like old newspaper print.',
+  gazeta:   { n: 'Gazeta', h: 'Raster ze zbitych kropek, jak w starej gazecie.',
               v: { denoise: .3, levels: true, clahe: 2, claheMix: .6, clarity: .5, sharp: .3, contrast: .1, bright: 0, black: .05, white: .93, post: 0, invert: false, algo: 'halftone', serp: true, edges: 0, dg: .6 } },
-  gameboy:  { n: 'Game Boy', h: 'Four tones on a regular Bayer grid.',
+  gameboy:  { n: 'Game Boy', h: 'Cztery odcienie na regularnej siatce Bayera.',
               v: { denoise: .3, levels: true, clahe: 2, claheMix: .7, clarity: .3, sharp: .4, contrast: .15, bright: 0, black: .03, white: .95, post: 4, invert: false, algo: 'bayer4', serp: true, edges: 0, dg: .6 } },
-  komiks:   { n: 'Comic', h: 'Clean black and white with contour lines.',
+  komiks:   { n: 'Komiks', h: 'Czysta czerń i biel z konturami.',
               v: { denoise: .7, levels: true, clahe: 2.5, claheMix: .6, clarity: .6, sharp: .3, contrast: .35, bright: 0, black: .1, white: .85, post: 0, invert: false, algo: 'threshold', serp: true, edges: .45, dg: .3 } },
-  negatyw:  { n: 'Negative', h: 'Inverted tones with Atkinson dithering – a Lomo-film negative look.',
+  negatyw:  { n: 'Negatyw', h: 'Odwrócone tony z rastrem Atkinsona – jak negatyw z kliszy Lomo.',
               v: { denoise: .25, levels: true, clahe: 2.5, claheMix: .9, clarity: .8, sharp: .7, contrast: .1, bright: 0, black: .04, white: .92, post: 0, invert: true, algo: 'atkinson', serp: true, edges: 0 } }
 };
 let style = (() => { try { return localStorage.getItem('pp-style') || 'standard'; } catch { return 'standard'; } })();
@@ -1458,13 +1465,13 @@ function sliceTiles(ink, PW, N, th, M, hd) {
 // ---------- text ----------
 // System fonts only (works offline); iOS has the named ones, other systems fall back.
 const FONTS = {
-  sans:    ['Sans', 'system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'],
-  rounded: ['Rounded', 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif'],
-  serif:   ['Serif', 'Georgia, "Times New Roman", serif'],
-  elegant: ['Elegant', 'Didot, "Bodoni 72", "Bodoni MT", Georgia, serif'],
-  type:    ['Typewriter', '"American Typewriter", "Courier New", Courier, monospace'],
-  hand:    ['Handwriting', '"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive'],
-  marker:  ['Marker', '"Marker Felt", "Chalkboard SE", "Comic Sans MS", fantasy']
+  sans:    ['Bezszeryfowa', 'system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'],
+  rounded: ['Zaokrąglona', 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif'],
+  serif:   ['Szeryfowa', 'Georgia, "Times New Roman", serif'],
+  elegant: ['Elegancka', 'Didot, "Bodoni 72", "Bodoni MT", Georgia, serif'],
+  type:    ['Maszynowa', '"American Typewriter", "Courier New", Courier, monospace'],
+  hand:    ['Odręczna', '"Snell Roundhand", "Segoe Script", "Brush Script MT", cursive'],
+  marker:  ['Flamaster', '"Marker Felt", "Chalkboard SE", "Comic Sans MS", fantasy']
 };
 const txt = { t: '', font: 'sans', size: 40, bold: false, align: 'left' };
 try { Object.assign(txt, JSON.parse(localStorage.getItem('pp-text') || '{}')); } catch {}
@@ -1662,9 +1669,9 @@ function showTextParts(info) {
   const box = $('textParts');
   if (!info || info.n === 1) { box.classList.add('hide'); return; }
   box.classList.remove('hide');
-  box.textContent = `This text is about ${Math.round(info.mm / 10)} cm long, so it prints as ${info.n} parts of up to 50 cm each. ` +
-    `Between the parts the printer pauses and waits until its head has cooled down.` +
-    (info.dropped ? ` Only the first ${TEXT_MAX_PARTS} parts fit – the rest of the text is left out.` : '');
+  box.textContent = `Ten tekst ma ok. ${Math.round(info.mm / 10)} cm długości, więc wydrukuje się w ${info.n} częściach po maks. 50 cm. ` +
+    `Między częściami drukarka robi przerwę i czeka, aż głowica ostygnie.` +
+    (info.dropped ? ` Mieści się tylko pierwszych ${TEXT_MAX_PARTS} części – reszta tekstu zostanie pominięta.` : '');
 }
 $('fontChips').innerHTML = Object.entries(FONTS).map(([k, [name, stack]]) => `<button type="button" data-f="${k}" style='font-family:${stack}'>${name}</button>`).join('');
 function updateTextUI() {
@@ -1706,7 +1713,7 @@ updateTextUI();
 // of the source image (null = whole picture). k = quarter turns clockwise the picture is shown
 // with (the Photo tab's ↻), so the frame is edited the way the picture prints.
 const CROP_FULL = { x: 0, y: 0, w: 1, h: 1 };
-const CROP_ASPECTS = [['free', 'Free'], ['orig', 'Original'], ['1', 'Square', 1], ['34', '3:4', 3 / 4], ['23', '2:3', 2 / 3], ['43', '4:3', 4 / 3], ['32', '3:2', 3 / 2]];
+const CROP_ASPECTS = [['free', 'Dowolny'], ['orig', 'Oryginał'], ['1', 'Kwadrat', 1], ['34', '3:4', 3 / 4], ['23', '2:3', 2 / 3], ['43', '4:3', 4 / 3], ['32', '3:2', 3 / 2]];
 const CROP_PAD = 14, CROP_MIN = 24;
 let cr = null;
 const crTurn = ([u, v]) => [1 - v, u], crUnturn = ([X, Y]) => [Y, 1 - X];
@@ -1848,7 +1855,7 @@ $('cropCancel').onclick = () => cropClose(false);
 $('cropDone').onclick = () => cropClose(true);
 addEventListener('resize', () => { if (cr) { cropLayout(); cr.r = crClampMove({ ...cr.r, w: Math.min(cr.r.w, cr.IW), h: Math.min(cr.r.h, cr.IH) }); cropDraw(); } });
 $('crop1').onclick = () => {
-  if (!photo) { notify('Choose a photo first.', 'info'); return; }
+  if (!photo) { notify('Najpierw wybierz zdjęcie.', 'info'); return; }
   cropOpen(photo, photoCrop, rot, c => { photoCrop = c; qStore(); log(c ? `Photo cropped to ${Math.round(c.w * 100)}% × ${Math.round(c.h * 100)}%` : 'Photo crop removed'); render(); });
 };
 
@@ -1862,9 +1869,9 @@ function render() {
   if (!current) {
     cv.width = W; cv.height = 80;
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 80);
-    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Type some text' : mode === 'canvas' ? 'Add a photo or text' : 'Choose a photo', W / 2, 44);
+    ctx.fillStyle = '#7a746b'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(mode === 'text' ? 'Wpisz jakiś tekst' : mode === 'canvas' ? 'Dodaj zdjęcie lub tekst' : 'Wybierz zdjęcie', W / 2, 44);
     $('dims').textContent = '';
-    if (mode === 'text') $('btnPrint').textContent = 'Print';
+    if (mode === 'text') $('btnPrint').textContent = 'Drukuj';
     return;
   }
   const cw = current.w || W;
@@ -1946,17 +1953,17 @@ function render() {
     let y = 0;
     for (const q of current.tiles.slice(0, -1)) { y += q.h; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke(); }
     ctx.setLineDash([]);
-    $('dims').textContent = `${current.tiles.length} parts · ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm in total`;
+    $('dims').textContent = `${current.tiles.length} ${pl(current.tiles.length, 'część', 'części', 'części')} · razem ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm`;
   } else if (current.tiles) {
     // Outline every tile: the cut lines (puzzle) or the edge of each print inside its frame (window).
     ctx.strokeStyle = 'rgba(210,85,58,.7)'; ctx.lineWidth = Math.max(2, cw / 300);
     for (let r = 0; r < current.N; r++) for (let c = 0; c < current.N; c++)
       ctx.strokeRect(c * (W + current.G), r * (current.th + current.G), W, current.th);
     const mmW = (current.N * W + (current.N - 1) * current.G) / 8, mmH = current.h / 8;
-    $('dims').textContent = `Poster ${current.N}×${current.N} · ${current.tiles.length} prints · about ${Math.round(mmW / 10)} × ${Math.round(mmH / 10)} cm${current.G ? ' with frames' : ''}${current.hd ? ' · HD' : ''}`;
+    $('dims').textContent = `Plakat ${current.N}×${current.N} · ${current.tiles.length} ${pl(current.tiles.length, 'wydruk', 'wydruki', 'wydruków')} · ok. ${Math.round(mmW / 10)} × ${Math.round(mmH / 10)} cm${current.G ? ' z ramkami' : ''}${current.hd ? ' · HD' : ''}`;
   } else
-    $('dims').textContent = `Print size ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm${current.hd ? ' · HD' : ''}`;
-  if (mode === 'text') $('btnPrint').textContent = current.textParts ? `Print ${current.tiles.length} parts` : 'Print';
+    $('dims').textContent = `Rozmiar wydruku ${(W / 8).toFixed(0)} × ${Math.round(current.h / 8)} mm${current.hd ? ' · HD' : ''}`;
+  if (mode === 'text') $('btnPrint').textContent = current.textParts ? `Drukuj ${current.tiles.length} ${pl(current.tiles.length, 'część', 'części', 'części')}` : 'Drukuj';
 }
 let rq = 0;
 const renderSoon = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(render); };
@@ -1974,14 +1981,14 @@ function setMode(m) {
   if (m === 'canvas') { if (cvView === 'edit') cvLayout(); cvPanel(); }
   $('testNote').classList.toggle('hide', m !== 'test');
   qUI();
-  $('btnTest').textContent = m === 'test' ? 'Back to photo' : 'Show test sheet';
+  $('btnTest').textContent = m === 'test' ? 'Wróć do zdjęcia' : 'Pokaż arkusz testowy';
   render();
 }
 $('btnTest').onclick = () => { setMode(mode === 'test' ? 'photo' : 'test'); if (mode === 'test') scrollTo({ top: 0, behavior: 'smooth' }); };
 $('backToPhoto').onclick = () => setMode('photo');
 $('advToggle').onclick = () => {
   const open = $('adv').classList.toggle('hide') === false;
-  $('advToggle').textContent = open ? 'Advanced ▴' : 'Advanced ▾';
+  $('advToggle').textContent = open ? 'Zaawansowane ▴' : 'Zaawansowane ▾';
 };
 $('noBtClose').onclick = () => $('noBt').classList.add('hide');
 $('btnReset').onclick = () => {
@@ -2005,7 +2012,7 @@ function qUI() {
   const multi = mode === 'photo' && queue.length > 1;
   $('queue').classList.toggle('hide', !multi);
   $('qInfo').classList.toggle('hide', !multi);
-  $('btnFile').textContent = queue.length ? 'New photos' : 'Choose photos';
+  $('btnFile').textContent = queue.length ? 'Nowe zdjęcia' : 'Wybierz zdjęcia';
   if (!multi) { updateLayoutUI(); return; }
   const box = $('qThumbs');
   if (box.childElementCount !== queue.length || [...box.children].some((b, i) => b._q !== queue[i])) {
@@ -2024,7 +2031,7 @@ function qUI() {
   const on = box.children[qIdx];
   if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
   $('qPrev').disabled = qIdx === 0; $('qNext').disabled = qIdx === queue.length - 1;
-  $('qText').textContent = `Photo ${qIdx + 1} of ${queue.length} · all print with the same settings`;
+  $('qText').textContent = `Zdjęcie ${qIdx + 1} z ${queue.length} · wszystkie drukują się z tymi samymi ustawieniami`;
   updateLayoutUI();
 }
 $('qThumbs').onclick = e => { const b = e.target.closest('.qt'); if (b) qShow(+b.dataset.i); };
@@ -2060,7 +2067,7 @@ $('file').onchange = async e => {
       added.push({ img, url, crop: null, rot: img.naturalWidth > img.naturalHeight ? 1 : 0 }); // landscape → turn it to fill the strip
     } catch { bad++; URL.revokeObjectURL(url); }
   }
-  if (!added.length) { log('Could not read that image.'); notify('That file couldn\'t be opened as a picture. Try another photo.', 'bad'); return; }
+  if (!added.length) { log('Could not read that image.'); notify('Tego pliku nie da się otworzyć jako obrazka. Spróbuj z innym zdjęciem.', 'bad'); return; }
   if (!qAppend) { for (const q of queue) URL.revokeObjectURL(q.url); queue = []; }
   else qStore();
   const room = Q_MAX - queue.length, first = queue.length;
@@ -2070,8 +2077,8 @@ $('file').onchange = async e => {
   for (const q of kept) log(`Photo loaded: ${q.img.naturalWidth}×${q.img.naturalHeight}${q.rot ? ' (auto-rotated to fit)' : ''}`);
   if (queue.length > 1) log(`Queue: ${queue.length} photos`);
   const msgs = [];
-  if (added.length > kept.length) msgs.push(`Up to ${Q_MAX} photos fit in the queue – ${added.length - kept.length} left out.`);
-  if (bad) msgs.push(`${bad} file${bad > 1 ? 's' : ''} couldn't be opened.`);
+  if (added.length > kept.length) msgs.push(`Naraz mieści się maks. ${Q_MAX} zdjęć – pominięto ${added.length - kept.length}.`);
+  if (bad) msgs.push(`Nie udało się otworzyć ${bad} ${bad === 1 ? 'pliku' : 'plików'}.`);
   if (msgs.length) notify(msgs.join(' '), 'info');
   qIdx = Math.min(first, queue.length - 1);
   const q = queue[qIdx]; photo = q.img; photoCrop = q.crop; rot = q.rot;
@@ -2091,7 +2098,7 @@ $('bwfilter').onchange = () => {
   try { localStorage.setItem('pp-filters', JSON.stringify(filters)); } catch {}
   render();
 };
-function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (off)' : ''); }
+function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (wył.)' : ''); }
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
 $('gain').oninput = () => {
   gains[pmode] = +$('gain').value;
@@ -2104,7 +2111,7 @@ function setPmode(m) {
   $('hdNote').classList.toggle('hide', m !== 'hd');
   $('gain').value = gains[m];
   $('bwfilter').value = filters[m];
-  $('gainLabel').textContent = m === 'hd' ? 'Tone (lighten)' : 'Dot-gain fix';
+  $('gainLabel').textContent = m === 'hd' ? 'Ton (rozjaśnienie)' : 'Korekta rozlewania kropek';
   try { localStorage.setItem('pp-pmode', m); } catch {}
   updateStyleUI();
   showGain(); render();
@@ -2140,17 +2147,18 @@ $('viewDots').onclick = () => setView('dots');
 for (const id of ['feed', 'chunk', 'delay', 'bufLimit', 'rate1', 'rateHd', 'coolTo']) $(id).onchange = saveSettings;
 $('marginMm').onchange = () => { saveSettings(); if (layoutN > 1) render(); };
 const GAP_HINT = {
-  window: 'The white paper edges become frames, like looking through a window: the picture continues behind them. Cut along the small marks and hang the tiles with the same gaps.',
-  puzzle: 'No gaps: cut along the small marks and the edges of the print, and the tiles fit together like a puzzle.'
+  window: 'Białe brzegi papieru tworzą ramki, jak w oknie: obraz ciągnie się za nimi. Przetnij wzdłuż małych znaczników i powieś kafelki z takimi samymi odstępami.',
+  puzzle: 'Bez odstępów: przetnij wzdłuż małych znaczników i krawędzi wydruku, a kafelki złożą się jak puzzle.'
 };
 function updateLayoutUI() {
   for (const bt of $('layoutChips').children) bt.classList.toggle('on', +bt.dataset.n === layoutN);
   for (const bt of $('gapChips').children) bt.classList.toggle('on', bt.dataset.g === gapMode);
   $('gapBox').classList.toggle('hide', layoutN === 1);
   $('gapHint').textContent = GAP_HINT[gapMode];
-  $('btnPrint').textContent = mode !== 'photo' ? 'Print'
-    : queue.length > 1 ? `Print ${queue.length} photos${layoutN > 1 ? ` (${queue.length * layoutN * layoutN} tiles)` : ''}`
-    : layoutN > 1 ? `Print ${layoutN * layoutN} tiles` : 'Print';
+  const nt = queue.length * layoutN * layoutN, kaf = n => `${n} ${pl(n, 'kafelek', 'kafelki', 'kafelków')}`;
+  $('btnPrint').textContent = mode !== 'photo' ? 'Drukuj'
+    : queue.length > 1 ? `Drukuj ${queue.length} ${pl(queue.length, 'zdjęcie', 'zdjęcia', 'zdjęć')}${layoutN > 1 ? ` (${kaf(nt)})` : ''}`
+    : layoutN > 1 ? `Drukuj ${kaf(layoutN * layoutN)}` : 'Drukuj';
 }
 $('layoutChips').onclick = e => {
   const bt = e.target.closest('button'); if (!bt) return;
@@ -2172,7 +2180,7 @@ updateLayoutUI();
 const CVB = 64;                       // editing margin around the print area, dots
 const CVQ = Math.PI / 2;
 const PHOTO_MAX = 900;                // imported pictures are scaled down to this longest side
-const CV_SIZES = { match: ['Match photo', 0], square: ['Square', 384], p34: ['3:4', 512], p23: ['2:3', 576], strip: ['Long strip', 1152] };
+const CV_SIZES = { match: ['Jak zdjęcie', 0], square: ['Kwadrat', 384], p34: ['3:4', 512], p23: ['2:3', 576], strip: ['Długi pasek', 1152] };
 const CV_LOOK_DEFAULT = { style: 'standard', bright: 0, contrast: 0, detail: 0.6, filter: 'orange' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let cvObjs = [], cvH = 384, cvSizeMode = 'match', cvSel = null, cvTool = 'move', cvView = 'edit';
@@ -2212,7 +2220,7 @@ async function cvLoadImage(blob) {
 async function cvAddPhotoBlob(blob) {
   let r;
   try { r = await cvLoadImage(blob); }
-  catch { log('Could not read that image.'); notify('That file couldn\'t be opened as a picture. Try another one.', 'bad'); return; }
+  catch { log('Could not read that image.'); notify('Tego pliku nie da się otworzyć jako obrazka. Spróbuj z innym.', 'bad'); return; }
   const imgId = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   cvImgs.set(imgId, r);
   idbPutImg(imgId, r.img);
@@ -2421,7 +2429,7 @@ function cvRenderInk() {
   if (current) cvInkToCanvas(current.ink, cvInkC);
   cvInkValid = !!current;
   cvDraw();
-  $('dims').textContent = `Print size ${W / 8} × ${Math.round(cvH / 8)} mm`;
+  $('dims').textContent = `Rozmiar wydruku ${W / 8} × ${Math.round(cvH / 8)} mm`;
 }
 let cvT = 0;
 // Redraw the editor now; recompute the dithered print shortly after (immediately if asked).
@@ -2477,7 +2485,7 @@ function cvDraw() {
   x.strokeStyle = 'rgba(0,0,0,.3)'; x.lineWidth = px; x.strokeRect(0, 0, W, cvH);
   if (!cvObjs.length) {
     x.fillStyle = '#7a746b'; x.font = `${14 * px}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('Add a photo or text below', W / 2, cvH / 2);
+    x.fillText('Dodaj zdjęcie lub tekst poniżej', W / 2, cvH / 2);
     x.textAlign = 'start';
   }
   // Selection frame with a delete button (top left) and a turn-and-resize handle (bottom right).
@@ -2488,7 +2496,7 @@ function cvDraw() {
     x.strokeRect(-w / 2, -h / 2, w, h); x.setLineDash([]);
     if (o.type === 'text' && !stripRich(o.t).trim()) {
       x.fillStyle = '#b0a99d'; x.font = `${Math.min(o.size, 40)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText('Type text', 0, 0);
+      x.fillText('Wpisz tekst', 0, 0);
     }
     x.restore();
     const hs = cvHandles(o), [rx, ry] = hs.rot, [dx, dy] = hs.del, k = hr * 0.38;
@@ -2640,22 +2648,23 @@ function cvPanel() {
     $('cvPHint').textContent = STYLES[s.look.style].h;
     for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']]) { $(id).value = s.look[k]; $(id + 'V').textContent = s.look[k]; }
     $('cvPFilter').value = s.look.filter;
-    cvShowBlend('cvBlend', s, 'The picture covers what\'s underneath it.');
+    cvShowBlend('cvBlend', s, 'Obrazek zakrywa to, co jest pod nim.');
   } else if (s && s.type === 'text') {
     if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
     cvOn('cvFonts', 'f', s.font); cvOn('cvAlign', 'a', s.align); cvOn('cvTColor', 'c', s.c);
     $('cvOutline').classList.toggle('on', !!s.ol); $('cvOlRow').classList.toggle('hide', !s.ol);
-    $('cvOutline').textContent = s.ol ? `Outline (${s.c ? 'black' : 'white'})` : 'Outline';
-    $('cvOlW').value = s.ol || cvOlLast; $('cvOlWV').textContent = `${s.ol || cvOlLast} dots`;
+    $('cvOutline').textContent = s.ol ? `Obrys (${s.c ? 'czarny' : 'biały'})` : 'Obrys';
+    $('cvOlW').value = s.ol || cvOlLast; $('cvOlWV').textContent = kropki(s.ol || cvOlLast);
     $('cvSize').value = s.size; $('cvSizeV').textContent = `${(s.size / 8).toFixed(1)} mm`;
     $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
     cvOn('cvEStyle', 'k', s.emo.style);
     for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']]) { $(id).value = s.emo[k]; $(id + 'V').textContent = s.emo[k]; }
     $('cvEFilter').value = s.emo.filter;
-    cvShowBlend('cvTBlend', s, 'White letters and outlines cover what\'s underneath them.');
+    cvShowBlend('cvTBlend', s, 'Białe litery i obrysy zakrywają to, co jest pod nimi.');
   } else if (!s) cvOn('cvSizeChips', 's', cvSizeMode);
-  $('btnPrint').textContent = 'Print';
+  $('btnPrint').textContent = 'Drukuj';
 }
+const kropki = n => `${n} ${pl(n, 'kropka', 'kropki', 'kropek')}`;
 // A setting of the selected object changed: show it, recompute shortly, remember for undo.
 const cvEdited = () => { cvUpdate(); cvCommitSoon(); $('cvUndo').disabled = false; };
 
@@ -2692,7 +2701,7 @@ $('cvFill').onclick = () => {
 };
 function cvShowBlend(id, s, normal) {
   cvOn(id, 'b', s.blend || '');
-  $(id + 'Hint').textContent = s.blend === 'mul' ? 'Only black prints, white is see-through: what\'s underneath shows through, like a double exposure.' : normal;
+  $(id + 'Hint').textContent = s.blend === 'mul' ? 'Drukuje się tylko czerń, biel jest przezroczysta: to, co pod spodem, prześwituje jak przy podwójnej ekspozycji.' : normal;
 }
 $('cvBlend').onclick = $('cvTBlend').onclick = e => {
   const bt = e.target.closest('button'), s = cvSel; if (!bt || !s || s.type === 'stroke') return;
@@ -2744,7 +2753,7 @@ $('cvOlW').oninput = () => {
   const s = cvSel; if (!s) return;
   s.ol = cvOlLast = +$('cvOlW').value;
   try { localStorage.setItem('pp-cola', cvOlLast); } catch {}
-  $('cvOlWV').textContent = `${s.ol} dots`; cvEdited();
+  $('cvOlWV').textContent = kropki(s.ol); cvEdited();
 };
 $('cvTColor').onclick = e => { const bt = e.target.closest('button'), s = cvSel; if (!bt || !s) return; s.c = +bt.dataset.c; cvPanel(); cvEdited(); };
 wireFormat('cvTxt', 'cv');
@@ -2773,7 +2782,7 @@ $('cvSizeChips').onclick = e => {
   }
   cvFit(); cvLayout(); cvPanel(); cvCommit(); cvUpdate(true);
 };
-$('cvClear').onclick = () => { if (!cvObjs.length) return; cvObjs = []; cvSel = null; cvPanel(); cvCommit(); cvUpdate(true); notify('Canvas cleared. Tap ↶ to bring it back.', 'info'); };
+$('cvClear').onclick = () => { if (!cvObjs.length) return; cvObjs = []; cvSel = null; cvPanel(); cvCommit(); cvUpdate(true); notify('Kolaż wyczyszczony. Stuknij ↶, żeby go przywrócić.', 'info'); };
 // Pasting a picture: the Paste button where the browser allows reading the clipboard, and a normal paste.
 $('cvPaste').classList.toggle('hide', !(navigator.clipboard && navigator.clipboard.read));
 $('cvPaste').onclick = async () => {
@@ -2782,10 +2791,10 @@ $('cvPaste').onclick = async () => {
       const t = it.types.find(t => t.startsWith('image/'));
       if (t) { await cvAddPhotoBlob(await it.getType(t)); return; }
     }
-    notify('There\'s no picture to paste. Copy one first.', 'info');
+    notify('Nie ma obrazka do wklejenia. Najpierw jakiś skopiuj.', 'info');
   } catch (err) {
     log('Paste failed: ' + err.message);
-    notify('Pasting doesn\'t work here. Save the picture to Photos and use +🖼 instead.', 'info');
+    notify('Wklejanie tu nie działa. Zapisz obrazek w Zdjęciach i dodaj go przez +🖼.', 'info');
   }
 };
 document.addEventListener('paste', e => {
@@ -2898,7 +2907,7 @@ function fmtLeft(sec) {
   const t = Math.ceil(sec / 10) * 10, m = Math.floor(t / 60), r = t % 60;
   return `${m} min${r ? ` ${r} s` : ''}`;
 }
-async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
+async function printJob(job, { feed = 0, cool = false, label = '', logLabel = '' } = {}) {
   const hd = job.hd;
   const BPL = hd ? W / 2 : W / 8;   // 192 bytes per line in 4-bit mode, 48 in 1-bit mode
   const H = Math.max(90, job.h + Math.max(0, feed));
@@ -2928,20 +2937,20 @@ async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
       // After the first 5 s cycle: average cooling rate since the start of the wait, extrapolated
       // linearly to the target temperature.
       const el = (performance.now() - t0w) / 1000, rate = el >= 4 ? (T0 - s.temp) / el : 0;
-      const eta = el < 4 ? '' : rate > 0 ? `, about ${fmtLeft((s.temp - coolTo) / rate)} left` : ', estimating time left…';
-      overlayMsg(`The printer is resting so ${label ? 'the next ' + label.split(' ')[0] : 'the print'} doesn't come out too dark… (${s.temp} °C → ${coolTo} °C, ${Math.round(el)} s${eta})`);
+      const eta = el < 4 ? '' : rate > 0 ? `, zostało ok. ${fmtLeft((s.temp - coolTo) / rate)}` : ', liczę, ile zostało…';
+      overlayMsg(`Drukarka odpoczywa, żeby wydruk nie wyszedł za ciemny… (${s.temp} °C → ${coolTo} °C, ${Math.round(el)} s${eta})`);
       for (let i = 0; i < 10 && !cancelWait; i++) await sleep(500);
-      if (cancelWait) { notify('Printing stopped.', 'info'); const e = new Error('cancelled while waiting for the head to cool'); e.userMsg = true; throw e; }
+      if (cancelWait) { notify('Drukowanie zatrzymane.', 'info'); const e = new Error('cancelled while waiting for the head to cool'); e.userMsg = true; throw e; }
       s = await readStatus();
     }
     if (jobCount === 1) $('btnStop').classList.add('hide');
     log(`Head cooled from ${T0} to ${s.temp} °C after ${Math.round((performance.now() - t0w) / 1000)} s – printing.`);
   }
   overlayMsg('');
-  log(`Starting print${label ? ' ' + label : ''}: head ${s.temp} °C, battery ${s.battery}%`);
+  log(`Starting print${logLabel ? ' ' + logLabel : ''}: head ${s.temp} °C, battery ${s.battery}%`);
 
   const r = await request(0xA9, [H & 0xff, (H >> 8) & 0xff, 0x30, hd ? 0x02 : 0x00], 5000);
-  if (r[0] !== 0) { notify('The printer didn\'t accept the print. Check the paper, or turn it off and on, then try again.', 'bad'); const e = new Error('printer refused the print request (reply ' + hex(r) + ')'); e.userMsg = true; throw e; }
+  if (r[0] !== 0) { notify('Drukarka nie przyjęła wydruku. Sprawdź papier albo wyłącz ją i włącz, a potem spróbuj ponownie.', 'bad'); const e = new Error('printer refused the print request (reply ' + hex(r) + ')'); e.userMsg = true; throw e; }
 
   const cs = +$('chunk').value, dl = +$('delay').value || 0;
   log(`Sending ${H} lines, ${hd ? 'HD 4-bit' : '1-bit'} (${buf.length} bytes) in ${cs}-byte chunks, ${dl} ms apart…`);
@@ -3013,7 +3022,7 @@ async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
     const linesSent = Math.floor(sent / BPL);
     if (linesSent >= job.h) { log(`Printer finished during the blank feed (${linesSent} of ${H} lines sent) – the picture itself is complete ✓`); return; }
     log(`⚠ Printer ended the job early, after about ${linesSent} of ${job.h} picture lines had been sent – it ran out of data. Send me this log.`);
-    notify(`The print${label ? ` (${label})` : ''} was cut off. Keep the app open while printing and try again. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
+    notify(`Wydruk${label ? ` (${label})` : ''} został ucięty. Nie zamykaj aplikacji podczas drukowania i spróbuj ponownie. Jeśli to się powtarza: Zaawansowane → Skopiuj log dla Kacpra.`, 'bad');
     const e = new Error('printer ended the job early'); e.userMsg = true; throw e;
   }
   await send(0xAD, [0x00]);
@@ -3024,9 +3033,15 @@ async function printJob(job, { feed = 0, cool = false, label = '' } = {}) {
 let jobIndex = 0, jobCount = 1, stopAfterTile = false;
 function overlayMsg(t) { $('overlayMsg').textContent = t; $('overlayMsg').classList.toggle('hide', !t); }
 let stopUnit = 'tile';
+// Polish forms of the print units: "after this …", "before the next …", "of N …s" (genitive plural), "… k of n".
+const UNIT_PL = {
+  tile: { after: 'po tym kafelku', next: 'następnym kafelkiem', gen: 'kafelków', one: 'kafelek' },
+  photo: { after: 'po tym zdjęciu', next: 'następnym zdjęciem', gen: 'zdjęć', one: 'zdjęcie' },
+  part: { after: 'po tej części', next: 'następną częścią', gen: 'części', one: 'część' }
+};
 $('btnStop').onclick = () => {
   cancelWait = true; stopAfterTile = true;
-  $('btnStop').disabled = true; $('btnStop').textContent = `Stopping after this ${stopUnit}…`;
+  $('btnStop').disabled = true; $('btnStop').textContent = `Zatrzymuję ${UNIT_PL[stopUnit].after}…`;
 };
 // Photo queue: build one queued photo with the current settings (its own crop and rotation).
 function buildQueued(i) {
@@ -3049,7 +3064,7 @@ function markJob(job, last) {
 async function doPrint() {
   if (!current) { log('Nothing to print yet.'); notify('Choose a photo first.', 'info'); return; }
   const multi = mode === 'photo' && queue.length > 1;
-  let total, getJob, label, unit;
+  let total, getJob, label, logLabel, unit;
   if (multi) {
     // Each photo is built only when its turn comes (keeps memory low on iOS).
     qStore();
@@ -3061,20 +3076,22 @@ async function doPrint() {
       if (i !== ci) { cb = null; cb = buildQueued(i); ci = i; }
       return per > 1 ? cb.tiles[k % per] : markJob(cb, k === total - 1);
     };
-    label = k => per > 1 ? `photo ${Math.floor(k / per) + 1} of ${n}, tile ${k % per + 1} of ${per}` : `photo ${k + 1} of ${n}`;
+    logLabel = k => per > 1 ? `photo ${Math.floor(k / per) + 1} of ${n}, tile ${k % per + 1} of ${per}` : `photo ${k + 1} of ${n}`;
+    label = k => per > 1 ? `zdjęcie ${Math.floor(k / per) + 1} z ${n}, kafelek ${k % per + 1} z ${per}` : `zdjęcie ${k + 1} z ${n}`;
     log(`Printing a queue of ${n} photos${per > 1 ? ` as ${per} tiles each` : ''}`);
   } else {
     const tiles = current.tiles || [current];
     total = tiles.length; getJob = k => tiles[k];
     unit = current.textParts ? 'part' : 'tile';
-    label = k => current.tiles ? `${unit} ${k + 1} of ${total}` : '';
+    logLabel = k => current.tiles ? `${unit} ${k + 1} of ${total}` : '';
+    label = k => current.tiles ? `${UNIT_PL[unit].one} ${k + 1} z ${total}` : '';
   }
   const several = total > 1;
   stopUnit = unit;
   setBusy(true);
   printPct = 0; jobIndex = 0; jobCount = total; stopAfterTile = false; cancelWait = false;
   $('btnStop').disabled = false;
-  $('btnStop').textContent = several ? `Stop after this ${unit}` : 'Stop';
+  $('btnStop').textContent = several ? `Zatrzymaj ${UNIT_PL[unit].after}` : 'Zatrzymaj';
   $('btnStop').classList.toggle('hide', !several); // single prints: Stop only appears while resting (below)
   overlayMsg('');
   $('printingOverlay').classList.remove('hide');
@@ -3082,26 +3099,26 @@ async function doPrint() {
   try {
     for (jobIndex = 0; jobIndex < total; jobIndex++) {
       const lb = label(jobIndex);
-      $('overlayTitle').textContent = lb ? `Printing ${lb}…` : 'Printing…';
+      $('overlayTitle').textContent = lb ? `Drukuję: ${lb}…` : 'Drukuję…';
       if (jobIndex > 0) {
         if (stopAfterTile) {
-          notify(multi && unit === 'tile' ? `Stopped after ${label(jobIndex - 1)}.` : `Stopped after ${jobIndex} of ${total} ${unit}s.`, 'info');
+          notify(multi && unit === 'tile' ? `Zatrzymano po: ${label(jobIndex - 1)}.` : `Zatrzymano po ${jobIndex} z ${total} ${UNIT_PL[unit].gen}.`, 'info');
           return;
         }
         // Short break between jobs, so the paper settles and the head can shed some heat.
-        overlayMsg(`Short break before the next ${unit}…`);
+        overlayMsg(`Krótka przerwa przed ${UNIT_PL[unit].next}…`);
         await sleep(TILE_PAUSE_MS);
       }
       const job = getJob(jobIndex);
-      await printJob(job, { feed: jobIndex === total - 1 ? +$('feed').value || 0 : 0, cool: several, label: lb });
+      await printJob(job, { feed: jobIndex === total - 1 ? +$('feed').value || 0 : 0, cool: several, label: lb, logLabel: logLabel(jobIndex) });
     }
     themePrinted();
-    notify(multi ? `All ${queue.length} photos printed ✓ Cut along the small marks.`
-      : !several ? 'Printed ✓' : unit === 'part' ? `All ${total} parts printed ✓` : `All ${total} tiles printed ✓ Cut along the small marks.`, 'ok');
+    notify(multi ? `Wydrukowano wszystkie zdjęcia (${queue.length}) ✓ Przetnij wzdłuż małych znaczników.`
+      : !several ? 'Wydrukowano ✓' : unit === 'part' ? `Wydrukowano wszystkie części (${total}) ✓` : `Wydrukowano wszystkie kafelki (${total}) ✓ Przetnij wzdłuż małych znaczników.`, 'ok');
   } catch (err) {
     log('Print failed:', err.message);
     if (!err.userMsg)
-      notify(`Printing failed${several ? ` at ${label(jobIndex)}` : ''} – the printer may have disconnected. Connect it again and retry. If it keeps happening: Advanced → Copy log for Kacper.`, 'bad');
+      notify(`Drukowanie nie powiodło się${several ? ` (${label(jobIndex)})` : ''} – drukarka mogła się rozłączyć. Połącz ją ponownie i spróbuj jeszcze raz. Jeśli to się powtarza: Zaawansowane → Skopiuj log dla Kacpra.`, 'bad');
   } finally {
     onBufferFull = null;
     setBusy(false);
@@ -3116,13 +3133,13 @@ $('btnPrint').onclick = doPrint;
 // Each theme = a body class t-<id> (CSS above) + a header built here. 'win' themes get window title bars
 // on every section (from data-t). Live bits in headers use data-l="<key>" and are refreshed once a second.
 const THEMES = [
-  { id: 'classic', name: 'Paper', prev: '<b>Pocket Printer</b><i></i>' },
+  { id: 'classic', name: 'Papier', prev: '<b>Pierdzinka</b><i></i>' },
   { id: 'rosemary', name: 'Rosemary', prev: '<i></i><b>0:34</b>' },
-  { id: 'lcd', name: 'Pocket LCD', prev: '<i>6:04</i><b>Pocket Printer</b>' },
-  { id: 'void', name: 'void.exe', win: true, prev: '<i>✦</i><b>pocket printer</b>' },
+  { id: 'lcd', name: 'Pocket LCD', prev: '<i>18:04</i><b>Pierdzinka</b>' },
+  { id: 'void', name: 'void.exe', win: true, prev: '<i>✦</i><b>pierdzinka</b>' },
   { id: 'harry', name: 'Harry', prev: '<i></i><b>Harry</b>' },
   { id: 'dear', name: 'Dear OS', win: true, prev: '<i></i><b>♥ DEAR PRINTER</b>' },
-  { id: 'paint', name: 'Paint 98', win: true, prev: '<i></i><b>untitled – Paint</b>' },
+  { id: 'paint', name: 'Paint 98', win: true, prev: '<i></i><b>bez tytułu – Paint</b>' },
   { id: 'ver', name: 'Max Verstappen', prev: '<u>LIVE</u><i>3</i><b>VERSTAPPEN</b>' },
 ];
 const PAINT_COLORS = ['#1b221b', '#9aa49c', '#8f8a72', '#2a3a33', '#7a7458', '#5c6a64', '#3f4c5a', '#4d6070', '#8a8566', '#344a33', '#3e5165', '#3f6b4b', '#8fa0a8', '#6a3f4a',
@@ -3150,10 +3167,10 @@ let catUrl = null;
 
 function themeHeader(id) {
   const ver = VERSION;
-  const TB = (cls = 'sec thBtn', txt = 'Theme') => `<button type="button" class="${cls}" data-act="theme">${txt}</button>`;
+  const TB = (cls = 'sec thBtn', txt = 'Motyw') => `<button type="button" class="${cls}" data-act="theme">${txt}</button>`;
   if (id === 'rosemary') return `<div class="rm-pl">
-    <div class="rm-tb"><i></i><b>POCKET PRINTER</b><i></i>${TB('sec', '▾')}</div>
-    <div class="rm-menu"><span>File</span><span>Print</span><span>Options</span><span>View</span><span>Help</span></div>
+    <div class="rm-tb"><i></i><b>PIERDZINKA PRINTING STUDIO</b><i></i>${TB('sec', '▾')}</div>
+    <div class="rm-menu"><span>Plik</span><span>Drukuj</span><span>Opcje</span><span>Widok</span><span>Pomoc</span></div>
     <div class="rm-lcd">
       <div class="rm-time"><small>▶</small><span data-l="hm"></span></div>
       <div class="rm-spec">${Array.from({ length: 16 }, (_, i) => `<i style="animation-delay:-${(i * 0.37 % 1.1).toFixed(2)}s;animation-duration:${(0.7 + (i * 7 % 5) / 10).toFixed(1)}s"></i>`).join('')}</div>
@@ -3163,75 +3180,75 @@ function themeHeader(id) {
     <div class="rm-seek"><i></i></div></div>`;
   if (id === 'lcd') return `<div class="lc">
     <div class="lc-top"><div class="lc-clock" data-l="lcclock"></div><div class="lc-seg"><button type="button" class="dk" data-act="theme">◐</button><button type="button" data-act="theme">⚙</button></div></div>
-    <div class="lc-now"><div class="lc-art"></div><div><div class="lc-name">Pocket Printer</div>
-      <div class="lc-sub">⊕ <span data-l="conn"></span></div><div class="lc-sub">♫ 1-bit · 384 dots · ${ver}</div></div></div>
-    <div class="lc-row"><b>LIVE</b><span>prints: <span data-l="count"></span></span><span data-l="hms"></span></div>
+    <div class="lc-now"><div class="lc-art"></div><div><div class="lc-name">Pierdzinka<br>Printing Studio</div>
+      <div class="lc-sub">⊕ <span data-l="conn"></span></div><div class="lc-sub">♫ 1-bit · 384 kropki · ${ver}</div></div></div>
+    <div class="lc-row"><b>LIVE</b><span>wydruki: <span data-l="count"></span></span><span data-l="hms"></span></div>
     <div class="lc-viz"><canvas id="lcViz"></canvas></div>
     <div class="lc-cat" style="background-image:url(${catUrl || (catUrl = catSprite())})"></div></div>`;
   if (id === 'void') return `<div class="vd"><div class="vd-tb">WELCOME 2 MY PRINTER<i></i></div><div class="vd-in">
-    <div class="vd-logo"><b>printer.exe</b><small>♥ online ♥</small>${TB('sec', 'skins')}</div>
-    <div class="vd-hero">pocket<br>printer</div>
-    <div class="vd-tag">a tiny paper diary of photos, words &amp; everything dark &amp; sparkly ✧</div>
+    <div class="vd-logo"><b>pierdzinka.exe</b><small>♥ online ♥</small>${TB('sec', 'skórki')}</div>
+    <div class="vd-hero">pierdzinka<br><small>printing studio</small></div>
+    <div class="vd-tag">malutki papierowy pamiętnik ze zdjęć, słów i wszystkiego, co mroczne i błyszczące ✧</div>
     <span class="vd-sp" style="right:14%;top:18%;font-size:26px">✦</span><span class="vd-sp" style="right:6%;top:46%;font-size:16px;animation-delay:-1s">★</span>
     <span class="vd-sp" style="right:28%;top:60%;font-size:14px;animation-delay:-.4s">✧</span><span class="vd-sp" style="left:58%;top:8%;font-size:12px;animation-delay:-1.6s">✦</span>
-    <div class="vd-boxes"><div class="vd-box"><small>PRINTS</small><b data-l="count6"></b></div>
+    <div class="vd-boxes"><div class="vd-box"><small>WYDRUKI</small><b data-l="count6"></b></div>
       <div class="vd-box"><small>CURRENT MOOD</small><em data-l="mood"></em></div></div>
     <div class="vd-np"><span data-l="np"></span></div></div></div>`;
   if (id === 'harry') return `<div class="hs"><div class="hs-ph"></div>
     <div class="hs-lcd"><span>PRINT</span><b data-l="mmss"></b></div>
     <div class="hs-eq">${Array.from({ length: 8 }, (_, i) => `<i style="animation-delay:-${(i * 0.29).toFixed(2)}s"></i>`).join('')}</div>
     <div class="hs-tr"><span data-l="track"></span></div>
-    <div class="hs-word">Harry</div>
+    <div class="hs-word">Harry</div><div class="hs-name">Pierdzinka Printing Studio</div>
     <div class="hs-sub"><span>SHUFFLE</span><span>REP</span><span>${ver}</span></div>
-    ${TB('sec hs-btn', 'SKINS')}</div>`;
+    ${TB('sec hs-btn', 'SKÓRKI')}</div>`;
   if (id === 'dear') return `<div class="do">
-    <div class="do-icons"><div data-act="theme"><em>🖥️</em>My Printer</div><div><em>📁</em>Photos</div><div><em>💗</em><span data-l="online"></span></div><div><em>🗑️</em>Recycle Bin</div></div>
+    <div class="do-icons"><div data-act="theme"><em>🖥️</em>Moja drukarka</div><div><em>📁</em>Zdjęcia</div><div><em>💗</em><span data-l="online"></span></div><div><em>🗑️</em>Kosz</div></div>
     <div class="do-wins">
-      <div class="do-w"><div>Welcome <i></i></div><div class="do-welcome"><span class="do-heart">♡</span><b>POCKET</b><small>[ PRINT : SWEET ]</small><u>• • • ${ver} • • •</u></div></div>
-      <div class="do-w blue"><div>System Status <i></i></div><div class="do-sys">&gt; PAPER : READY<br>&gt; PRINTER : <span data-l="connU"></span><br>&gt; LOVE PROTOCOL : ON<div class="do-bar"><i></i></div></div></div>
-      <div class="do-lcd"><small>DATE / TIME</small><b><span data-l="dotdate"></span><em data-l="dow"></em></b><div data-l="monthyear"></div></div>
+      <div class="do-w"><div>Witaj <i></i></div><div class="do-welcome"><span class="do-heart">♡</span><b>PIERDZINKA</b><small>PRINTING STUDIO</small><small>[ PRINT : SWEET ]</small><u>• • • ${ver} • • •</u></div></div>
+      <div class="do-w blue"><div>Stan systemu <i></i></div><div class="do-sys">&gt; PAPIER : GOTOWY<br>&gt; DRUKARKA : <span data-l="connU"></span><br>&gt; PROTOKÓŁ MIŁOŚCI : WŁ.<div class="do-bar"><i></i></div></div></div>
+      <div class="do-lcd"><small>DATA / CZAS</small><b><span data-l="dotdate"></span><em data-l="dow"></em></b><div data-l="monthyear"></div></div>
     </div></div>`;
   if (id === 'paint') return `<div class="pt">
-    <div class="pt-tb">untitled – Pocket Paint<i></i></div>
-    <div class="pt-menu"><span>File</span><span>Edit</span><span>View</span><span>Image</span><span>Colors</span><span>Help</span>${TB('', 'Themes…')}</div>
+    <div class="pt-tb">bez tytułu – Pierdzinka Paint<i></i></div>
+    <div class="pt-menu"><span>Plik</span><span>Edycja</span><span>Widok</span><span>Obraz</span><span>Kolory</span><span>Pomoc</span>${TB('', 'Motyw')}</div>
     <div class="pt-body"><div class="pt-tools">${['☆', '⬚', '⌫', '◩', '⊘', '🔍', '✎', '🖌', '◍', 'A', '╲', '∿', '▭', '⬠', '◯', '▢'].map((t, i) => `<span class="${i === 6 ? 'on' : ''}">${t}</span>`).join('')}</div>
-      <div class="pt-canvas"><div><b>Pocket Printer</b><small>Pick a colour below – it becomes the colour of the buttons.</small><small data-l="conn"></small></div></div></div>
+      <div class="pt-canvas"><div><b>Pierdzinka Printing Studio</b><small>Wybierz kolor poniżej – przyciski przybiorą ten kolor.</small><small data-l="conn"></small></div></div></div>
     <div class="pt-pal"><div class="pt-cur"><i></i><i></i></div><div class="pt-sw">${PAINT_COLORS.map(c => `<button type="button" data-pc="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div></div></div>`;
   if (id === 'ver') return `<div class="f1">
-    <div class="f1-bar"><span class="f1-live">LIVE</span><span class="f1-sess">Printer GP · Lap <b data-l="lap"></b></span><span class="f1-clock" data-l="hms"></span>${TB('', 'Theme')}</div>
+    <div class="f1-bar"><span class="f1-live">LIVE</span><span class="f1-sess">Printer GP · Lap <b data-l="lap"></b></span><span class="f1-clock" data-l="hms"></span>${TB('', 'Motyw')}</div>
     <div class="f1-main">
-      <div class="f1-card"><div class="f1-num">3</div><div class="f1-who"><div class="f1-first">Max</div><div class="f1-last">Verstappen</div><div class="f1-team"><span class="f1-flag"></span>Red Bull Racing</div></div></div>
+      <div class="f1-card"><div class="f1-num">3</div><div class="f1-who"><div class="f1-first">Max</div><div class="f1-last">Verstappen</div><div class="f1-team"><span class="f1-flag"></span>Pierdzinka Printing Studio</div></div></div>
       <div class="f1-tower"><div class="f1-th">Lap <span data-l="lap"></span></div>
         <div class="f1-row me"><b>1</b><i></i><span>VER</span><em>FASTEST</em></div>
         <div class="f1-row"><b>2</b><i style="background:#e8e8ee"></i><span>MXW</span><em data-l="gap"></em></div>
         <div class="f1-sect"><i></i><i></i><i></i></div></div>
     </div></div>`;
-  return `<h1>Pocket Printer <small>${ver}</small>${TB()}</h1>`;
+  return `<h1>Pierdzinka Printing Studio <small>${ver}</small>${TB()}</h1>`;
 }
 
 function themeLive() {
   const d = new Date(), on = $('conn').classList.contains('on'), connTxt = $('conn').textContent;
   const bat = (connTxt.match(/(\d+)%/) || [])[1];
-  const n = printCount(), h12 = d.getHours() % 12 || 12;
-  const DOW = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()];
-  const MON = d.toLocaleString('en', { month: 'long' }).toUpperCase();
+  const n = printCount(), prints = `${n} ${pl(n, 'wydruk', 'wydruki', 'wydruków')}`;
+  const DOW = ['ND', 'PN', 'WT', 'ŚR', 'CZ', 'PT', 'SB'][d.getDay()];
+  const MON = d.toLocaleString('pl', { month: 'long' }).toUpperCase();
   const v = {
     hm: `${d.getHours()}:${pad2(d.getMinutes())}`,
     hms: `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`,
     mmss: `${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`,
-    lcclock: [...`${h12}:${pad2(d.getMinutes())}`].map(c => `<span>${c}</span>`).join('') + `<small>${d.getHours() < 12 ? 'A<br>M' : 'P<br>M'}</small>`,
-    conn: on ? connTxt : 'printer not connected',
-    connU: on ? 'CONNECTED' : 'SLEEPING…',
+    lcclock: [...`${d.getHours()}:${pad2(d.getMinutes())}`].map(c => `<span>${c}</span>`).join(''),
+    conn: on ? connTxt : 'drukarka niepołączona',
+    connU: on ? 'POŁĄCZONA' : 'ŚPI…',
     online: on ? 'Online' : 'Offline',
-    bat: bat ? `BATT ${bat}%` : 'NO SIGNAL',
+    bat: bat ? `BAT ${bat}%` : 'BRAK SYGNAŁU',
     count: n, count6: String(n).padStart(6, '0'), lap: n + 1,
     gap: on ? (bat ? `🔋${bat}%` : '+0.384') : 'IN PIT',
     mood: on ? 'ready 2 print ♥' : 'miserable but cute',
-    marq: `*** POCKET PRINTER ${VERSION} *** ${on ? connTxt.toUpperCase() : 'PRINTER NOT CONNECTED'} *** ${n} PRINTS SO FAR ***`,
-    np: `now printing: ${on ? connTxt : 'nothing yet – connect the printer'} ✧ ${n} prints so far ✧`,
-    track: `1. Pocket Printer – ${on ? connTxt : 'printer not connected'} · ${n} prints so far`,
+    marq: `*** PIERDZINKA PRINTING STUDIO ${VERSION} *** ${on ? connTxt.toUpperCase() : 'DRUKARKA NIEPOŁĄCZONA'} *** ${prints.toUpperCase()} DO TEJ PORY ***`,
+    np: `teraz drukuję: ${on ? connTxt : 'jeszcze nic – połącz drukarkę'} ✧ ${prints} do tej pory ✧`,
+    track: `1. Pierdzinka Printing Studio – ${on ? connTxt : 'drukarka niepołączona'} · ${prints} do tej pory`,
     dotdate: `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`, dow: DOW, monthyear: `${MON} ${d.getFullYear()}`,
-    tclock: d.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' }),
+    tclock: d.toLocaleTimeString('pl', { hour: 'numeric', minute: '2-digit' }),
   };
   for (const el of document.querySelectorAll('[data-l]')) {
     const k = el.dataset.l; if (!(k in v)) continue;
@@ -3242,8 +3259,8 @@ function themeLive() {
 
 function themeTaskbar(id) {
   const tb = $('tbar');
-  if (id === 'void') tb.innerHTML = `<button type="button" class="st" data-act="theme">☆ start</button><span class="tk">printer.exe – ♥ online</span><span class="tr" data-l="tclock"></span>`;
-  else if (id === 'dear') tb.innerHTML = `<div class="band"><span>POCKET PRINTER • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥ • POCKET PRINTER • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥</span></div><button type="button" class="st" data-act="theme">♥ Start</button><span class="tk">Pocket Printer</span><span class="tr" data-l="tclock"></span>`;
+  if (id === 'void') tb.innerHTML = `<button type="button" class="st" data-act="theme">☆ start</button><span class="tk">pierdzinka.exe – ♥ online</span><span class="tr" data-l="tclock"></span>`;
+  else if (id === 'dear') tb.innerHTML = `<div class="band"><span>PIERDZINKA PRINTING STUDIO • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥ • PIERDZINKA PRINTING STUDIO • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥</span></div><button type="button" class="st" data-act="theme">♥ Start</button><span class="tk">Pierdzinka</span><span class="tr" data-l="tclock"></span>`;
   else tb.innerHTML = '';
 }
 
@@ -3335,7 +3352,7 @@ $('newsClose').onclick = () => {
   $('news').classList.add('hide');
   try { localStorage.setItem('pp-seen-version', VERSION); } catch {}
 };
-log(`Pocket Printer ${VERSION} loaded`);
+log(`Pierdzinka Printing Studio ${VERSION} loaded`);
 
 showGain();
 showSpread();
