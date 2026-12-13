@@ -743,11 +743,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.48';
+const VERSION = 'v0.49';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.49', ['New names for the looks']],
   ['v0.48', ['void.exe: a random current mood']],
   ['v0.47', ['Looks: fewer decorations in void.exe, Harry and Dear OS']],
   ['v0.46', ['Welcome print: "Ci" capitalised']],
@@ -3221,14 +3222,14 @@ async function printWelcome() {
 // Each theme = a body class t-<id> (CSS above) + a header built here. 'win' themes get window title bars
 // on every section (from data-t). Live bits in headers use data-l="<key>" and are refreshed once a second.
 const THEMES = [
-  { id: 'classic', name: 'Papier', prev: '<b>Pierdzinka</b><i></i>' },
-  { id: 'rosemary', name: 'Rosemary', prev: '<i></i><b>0:34</b>' },
-  { id: 'lcd', name: 'Pocket LCD', prev: '<i>18:04</i><b>Pierdzinka</b>' },
-  { id: 'void', name: 'void.exe', win: true, prev: '<i>✦</i><b>pierdzinka</b>' },
-  { id: 'harry', name: 'Harry', prev: '<i></i><b>Harry</b>' },
-  { id: 'dear', name: 'Dear OS', win: true, prev: '<i></i><b>♥ DEAR PRINTER</b>' },
-  { id: 'paint', name: 'Paint 98', win: true, prev: '<i></i><b>bez tytułu – Paint</b>' },
-  { id: 'ver', name: 'Max Verstappen', prev: '<u>LIVE</u><i>3</i><b>VERSTAPPEN</b>' },
+  { id: 'classic', name: 'Zwykłe normalne', prev: '<b>Pierdzinka</b><i></i>' },
+  { id: 'rosemary', name: 'Ładne różowe', prev: '<i></i><b>0:34</b>' },
+  { id: 'lcd', name: 'Stare zielone', prev: '<i>18:04</i><b>Pierdzinka</b>' },
+  { id: 'void', name: 'Edgy różowe', win: true, prev: '<i>✦</i><b>pierdzinka</b>' },
+  { id: 'harry', name: 'Harry stylesowe', prev: '<i></i><b>Harry</b>' },
+  { id: 'dear', name: 'Stare serduszkowe', win: true, prev: '<i></i><b>♥ DEAR PRINTER</b>' },
+  { id: 'paint', name: 'Zielone paintowe', win: true, prev: '<i></i><b>bez tytułu – Paint</b>' },
+  { id: 'ver', name: 'Szybkie maksowe', prev: '<u>LIVE</u><i>3</i><b>VERSTAPPEN</b>' },
 ];
 const PAINT_COLORS = ['#1b221b', '#9aa49c', '#8f8a72', '#2a3a33', '#7a7458', '#5c6a64', '#3f4c5a', '#4d6070', '#8a8566', '#344a33', '#3e5165', '#3f6b4b', '#8fa0a8', '#6a3f4a',
                       '#ffffff', '#c4cfc4', '#6a8a70', '#233028', '#536b5a', '#7e9a83', '#93ad91', '#2b3a44', '#b9c8b0', '#a9c79f', '#5e7f62', '#cddcc8', '#b7cfa9', '#2f5a3a'];
