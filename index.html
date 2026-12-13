@@ -116,6 +116,13 @@ body:not(.t-classic) input[type=range]{-webkit-appearance:none;appearance:none;b
 body:not(.t-classic) input[type=range]::-webkit-slider-runnable-track{height:var(--tkh,6px);background:var(--tk);border-radius:var(--tkr,99px);border:var(--tkb,0);box-shadow:var(--tks,none)}
 body:not(.t-classic) input[type=range]::-moz-range-track{height:var(--tkh,6px);background:var(--tk);border-radius:var(--tkr,99px);border:var(--tkb,0);box-shadow:var(--tks,none)}
 body:not(.t-classic) input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:var(--thw,22px);height:var(--thh,22px);margin-top:calc((var(--tkh,6px) - var(--thh,22px)) / 2 - var(--tkbw,0px));background:var(--th);border-radius:var(--thr,50%);border:var(--thb,0);box-shadow:var(--ths,none)}
+html body input[type=range].hue{-webkit-appearance:none;appearance:none;background:transparent;height:26px;margin:0}
+html body input[type=range].hue::-webkit-slider-runnable-track{height:10px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #0002;background:linear-gradient(90deg,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00)}
+html body input[type=range].hue::-moz-range-track{height:10px;border-radius:99px;border:0;background:linear-gradient(90deg,#f00,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00)}
+html body input[type=range].hue::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-6px;border-radius:50%;background:#fff;border:2px solid #333;box-shadow:0 1px 3px #0006}
+html body input[type=range].hue::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #333}
+.fsw{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid #0004;vertical-align:middle}
+.flt .hint{margin-top:2px}
 body:not(.t-classic) input[type=range]::-moz-range-thumb{width:var(--thw,22px);height:var(--thh,22px);background:var(--th);border-radius:var(--thr,50%);border:var(--thb,0);box-shadow:var(--ths,none)}
 body:not(.t-classic) #preview{border-color:transparent}
 
@@ -523,14 +530,7 @@ body.t-ver #preview{border-left:4px solid var(--team)}
     <label><span>Jasność</span><input id="cvPBright" type="range" min="-100" max="100"><span id="cvPBrightV" class="val"></span></label>
     <label><span>Kontrast</span><input id="cvPContrast" type="range" min="-100" max="100"><span id="cvPContrastV" class="val"></span></label>
     <label><span>Wyostrzenie</span><input id="cvPDetail" type="range" min="0" max="2" step="0.1"><span id="cvPDetailV" class="val"></span></label>
-    <label><span>Filtr barwny</span>
-      <select id="cvPFilter">
-        <option value="neutral">Neutralny</option>
-        <option value="orange">Pomarańczowy (ciemniejsze niebo, jaśniejsza skóra)</option>
-        <option value="red">Czerwony (dramatyczne niebo)</option>
-        <option value="green">Zielony (liście i trawa)</option>
-      </select>
-    </label>
+    <div id="cvPF" class="flt"></div>
     <div class="row" style="margin-top:8px">
       <button id="cvCrop" class="sec">✂︎ Kadruj</button>
       <button id="cvFill" class="sec">Wypełnij kolaż</button>
@@ -579,14 +579,7 @@ body.t-ver #preview{border-left:4px solid var(--team)}
       <label><span>Jasność</span><input id="cvEBright" type="range" min="-100" max="100"><span id="cvEBrightV" class="val"></span></label>
       <label><span>Kontrast</span><input id="cvEContrast" type="range" min="-100" max="100"><span id="cvEContrastV" class="val"></span></label>
       <label><span>Wyostrzenie</span><input id="cvEDetail" type="range" min="0" max="2" step="0.1"><span id="cvEDetailV" class="val"></span></label>
-      <label><span>Filtr barwny</span>
-        <select id="cvEFilter">
-          <option value="neutral">Neutralny</option>
-          <option value="orange">Pomarańczowy (jaśniejsze czerwienie i skóra)</option>
-          <option value="red">Czerwony (najjaśniejsze czerwienie)</option>
-          <option value="green">Zielony (jaśniejsze zielenie)</option>
-        </select>
-      </label>
+    <div id="cvEF" class="flt"></div>
     </div>
   </div>
 
@@ -625,14 +618,7 @@ body.t-ver #preview{border-left:4px solid var(--team)}
     <label><span>Jasność</span><input id="eBright" type="range" min="-100" max="100"><span id="eBrightV" class="val"></span></label>
     <label><span>Kontrast</span><input id="eContrast" type="range" min="-100" max="100"><span id="eContrastV" class="val"></span></label>
     <label><span>Wyostrzenie</span><input id="eDetail" type="range" min="0" max="2" step="0.1"><span id="eDetailV" class="val"></span></label>
-    <label><span>Filtr barwny</span>
-      <select id="eFilter">
-        <option value="neutral">Neutralny</option>
-        <option value="orange">Pomarańczowy (jaśniejsze czerwienie i skóra)</option>
-        <option value="red">Czerwony (najjaśniejsze czerwienie)</option>
-        <option value="green">Zielony (jaśniejsze zielenie)</option>
-      </select>
-    </label>
+    <div id="eF" class="flt"></div>
   </div>
 </section>
 
@@ -667,14 +653,7 @@ body.t-ver #preview{border-left:4px solid var(--team)}
   <label><span>Jasność</span><input id="bright" type="range" min="-100" max="100" value="0"><span id="brightV" class="val">0</span></label>
   <label><span>Kontrast</span><input id="contrast" type="range" min="-100" max="100" value="0"><span id="contrastV" class="val">0</span></label>
   <label><span>Wyostrzenie</span><input id="detail" type="range" min="0" max="2" step="0.1" value="0.6"><span id="detailV" class="val">0.6</span></label>
-  <label><span>Filtr barwny</span>
-    <select id="bwfilter">
-      <option value="neutral">Neutralny</option>
-      <option value="orange" selected>Pomarańczowy (ciemniejsze niebo, jaśniejsza skóra)</option>
-      <option value="red">Czerwony (dramatyczne niebo)</option>
-      <option value="green">Zielony (liście i trawa)</option>
-    </select>
-  </label>
+    <div id="pF" class="flt"></div>
 </section>
 
 <div id="toast" class="hide"></div>
@@ -762,11 +741,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.42';
+const VERSION = 'v0.43';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.43', ['The colour filter is now two sliders – colour and strength – instead of a list, with a note saying which colours get lighter or darker']],
   ['v0.42', ['Shorter, simpler descriptions of the styles']],
   ['v0.41', ['Polish translation of the whole interface (the log stays in English) and the new name: Pierdzinka Printing Studio, shown in every look']],
   ['v0.40', ['While the printer cools down, it now shows roughly how much time is left, worked out from how fast it has cooled so far']],
@@ -1159,6 +1139,49 @@ const BW_FILTERS = {
   red: [0.72, 0.25, 0.03],
   green: [0.20, 0.70, 0.10]
 };
+// Colour filter = a hue (0–359°) and a strength (0–1), like a coloured glass in front of the lens:
+// each channel's share of the grey is scaled by how much of it the glass lets through.
+// Old saved values were preset names; they map onto the same look.
+const FILTER_PRESETS = { neutral: { h: 30, s: 0 }, orange: { h: 30, s: 1 }, red: { h: 0, s: 0.8 }, green: { h: 120, s: 0.5 } };
+const normF = f => typeof f === 'string' ? { ...(FILTER_PRESETS[f] || FILTER_PRESETS.neutral) }
+  : f && typeof f.h === 'number' ? { h: f.h, s: f.s } : { ...FILTER_PRESETS.neutral };
+function hueRGB(h) {
+  h = ((h % 360) + 360) % 360 / 60; const x = 1 - Math.abs(h % 2 - 1);
+  return h < 1 ? [1, x, 0] : h < 2 ? [x, 1, 0] : h < 3 ? [0, 1, x] : h < 4 ? [0, x, 1] : h < 5 ? [x, 0, 1] : [1, 0, x];
+}
+function fWeights(f) {
+  f = normF(f);
+  const c = hueRGB(f.h), w = BW_FILTERS.neutral.map((v, i) => v * (1 - f.s + f.s * c[i])), t = w[0] + w[1] + w[2] || 1;
+  return w.map(v => v / t);
+}
+const F_SAMPLES = [['czerwienie', [220, 40, 40]], ['skóra', [225, 160, 125]], ['żółcie', [230, 210, 60]], ['zielenie', [60, 170, 60]],
+  ['niebo', [110, 170, 230]], ['niebieskie', [40, 60, 200]], ['róże i fiolety', [200, 60, 180]]];
+function fHint(f) {
+  f = normF(f);
+  if (f.s < 0.05) return 'Bez filtra: kolory zmieniają się w szarość tak, jak widzi je oko.';
+  const w = fWeights(f), n = BW_FILTERS.neutral, L = [], D = [];
+  for (const [name, c] of F_SAMPLES) {
+    const r = (w[0] * c[0] + w[1] * c[1] + w[2] * c[2]) / (n[0] * c[0] + n[1] * c[1] + n[2] * c[2]);
+    if (r > 1.07) L.push(name); else if (r < 0.93) D.push(name);
+  }
+  return `Jaśniej: ${L.join(', ') || '–'} · Ciemniej: ${D.join(', ') || '–'}`;
+}
+// Builds the two filter sliders into a container; returns show() to refresh them from get().
+function filterUI(id, get, set) {
+  const box = $(id);
+  box.innerHTML = '<label><span>Barwa filtra</span><input type="range" class="hue" min="0" max="355" step="5"><span class="val"><i class="fsw"></i></span></label>' +
+    '<label><span>Siła filtra</span><input type="range" min="0" max="100" step="5"><span class="val"></span></label><p class="hint"></p>';
+  const [hI, sI] = box.querySelectorAll('input'), [hV, sV] = box.querySelectorAll('.val'), hint = box.querySelector('.hint');
+  const show = () => {
+    const f = normF(get());
+    hI.value = f.h; sI.value = Math.round(f.s * 100); sV.textContent = Math.round(f.s * 100) + '%';
+    const c = hueRGB(f.h).map(v => Math.round(255 * v));
+    hV.firstChild.style.background = `rgba(${c},${Math.max(0.12, f.s)})`;
+    hint.textContent = fHint(f);
+  };
+  hI.oninput = sI.oninput = () => { set({ h: +hI.value, s: +sI.value / 100 }); show(); };
+  return show;
+}
 function grayOf(ctx, w, h, wts = BW_FILTERS.neutral) {
   const d = ctx.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) g[i] = wts[0] * d[i * 4] + wts[1] * d[i * 4 + 1] + wts[2] * d[i * 4 + 2];
@@ -1402,7 +1425,7 @@ function buildPhoto() {
   const dw = odd ? h : PW, dh = odd ? PW : h;
   x.drawImage(photo, cx, cy, cw, ch, -dw / 2, -dh / 2, dw, dh);
   x.restore();
-  const gray = grayOf(x, PW, h, BW_FILTERS[$('bwfilter').value] || BW_FILTERS.neutral);
+  const gray = grayOf(x, PW, h, fWeights(filters[pmode]));
   c.width = c.height = 0;                         // free it now: iOS caps total canvas memory
   const hd = pmode === 'hd';
   const ink = toneAndDither(gray, PW, h, {
@@ -1636,7 +1659,7 @@ function buildTextPart(o, L) {
     const alpha = ex.getImageData(0, 0, W, h).data;
     const ew = layer(false); ew.setTransform(1, 0, 0, 1, 0, 0); ew.drawImage(ex.canvas, 0, 0);   // emojis on white, for the grey image
     free(ex);
-    const eg = grayOf(ew, W, h, BW_FILTERS[emo.filter] || BW_FILTERS.neutral); free(ew);
+    const eg = grayOf(ew, W, h, fWeights(emo.filter)); free(ew);
     ink = toneAndDither(eg, W, h, { style: emo.style, hd: false, method: 'atkinson', n: EMOJI_GAMMA, bright: emo.bright, contrast: emo.contrast, detail: emo.detail });
     // Keep ink only where an emoji is (styles like Negative would otherwise paint the background).
     for (let i = 0; i < ink.length; i++) if (alpha[i * 4 + 3] < 24) ink[i] = 0;
@@ -1688,7 +1711,7 @@ function updateEmojiUI() {
   $('emojiBox').classList.toggle('hide', !hasEmoji(txt.t));
   for (const bt of $('eStyleChips').children) bt.classList.toggle('on', bt.dataset.k === emo.style);
   for (const [id, k] of [['eBright', 'bright'], ['eContrast', 'contrast'], ['eDetail', 'detail']]) { $(id).value = emo[k]; $(id + 'V').textContent = emo[k]; }
-  $('eFilter').value = emo.filter;
+  showEF();
 }
 $('eStyleChips').onclick = e => {
   const bt = e.target.closest('button'); if (!bt) return;
@@ -1698,7 +1721,7 @@ $('eStyleChips').onclick = e => {
 };
 for (const [id, k] of [['eBright', 'bright'], ['eContrast', 'contrast'], ['eDetail', 'detail']])
   $(id).oninput = () => { emo[k] = +$(id).value; $(id + 'V').textContent = emo[k]; saveEmoji(); renderSoon(); };
-$('eFilter').onchange = () => { emo.filter = $('eFilter').value; saveEmoji(); render(); };
+const showEF = filterUI('eF', () => emo.filter, f => { emo.filter = f; saveEmoji(); renderSoon(); });
 $('eReset').onclick = () => { Object.assign(emo, EMOJI_DEFAULTS); saveEmoji(); updateEmojiUI(); render(); };
 updateEmojiUI();
 $('fontChips').onclick = e => { const bt = e.target.closest('button'); if (!bt) return; txt.font = bt.dataset.f; saveText(); updateTextUI(); render(); };
@@ -2094,11 +2117,11 @@ $('detail').addEventListener('input', () => {
   details[detailKey()] = +$('detail').value;
   try { localStorage.setItem('pp-details', JSON.stringify(details)); } catch {}
 });
-$('bwfilter').onchange = () => {
-  filters[pmode] = $('bwfilter').value;
+const showPF = filterUI('pF', () => filters[pmode], f => {
+  filters[pmode] = f;
   try { localStorage.setItem('pp-filters', JSON.stringify(filters)); } catch {}
-  render();
-};
+  renderSoon();
+});
 function showGain() { $('gainV').textContent = (+$('gain').value).toFixed(1) + (+$('gain').value === 1 ? ' (wył.)' : ''); }
 function showSpread() { $('spreadV').textContent = (+$('spread').value).toFixed(2) + '×'; }
 $('gain').oninput = () => {
@@ -2111,7 +2134,7 @@ function setPmode(m) {
   $('hdOn').checked = m === 'hd';
   $('hdNote').classList.toggle('hide', m !== 'hd');
   $('gain').value = gains[m];
-  $('bwfilter').value = filters[m];
+  showPF();
   $('gainLabel').textContent = m === 'hd' ? 'Ton (rozjaśnienie)' : 'Korekta rozlewania kropek';
   try { localStorage.setItem('pp-pmode', m); } catch {}
   updateStyleUI();
@@ -2359,7 +2382,7 @@ function cvRaster(o) {
   const ink = new Uint8Array(n), cov = new Uint8Array(n);
   // Colour layer → grey (over white, so transparent parts are paper) → the object's own look.
   const toInk = (d, look, method, gamma) => {
-    const wt = BW_FILTERS[look.filter] || BW_FILTERS.neutral, g = new Float32Array(n);
+    const wt = fWeights(look.filter), g = new Float32Array(n);
     for (let i = 0; i < n; i++) { const a = d[i * 4 + 3] / 255; g[i] = a * (wt[0] * d[i * 4] + wt[1] * d[i * 4 + 1] + wt[2] * d[i * 4 + 2]) + (1 - a) * 255; }
     return toneAndDither(g, w, h, { style: look.style, hd: false, method, n: gamma, bright: look.bright, contrast: look.contrast, detail: look.detail });
   };
@@ -2648,7 +2671,7 @@ function cvPanel() {
     cvOn('cvPStyle', 'k', s.look.style);
     $('cvPHint').textContent = STYLES[s.look.style].h;
     for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']]) { $(id).value = s.look[k]; $(id + 'V').textContent = s.look[k]; }
-    $('cvPFilter').value = s.look.filter;
+    showCPF();
     cvShowBlend('cvBlend', s, 'Obrazek zakrywa to, co jest pod nim.');
   } else if (s && s.type === 'text') {
     if ($('cvTxt').value !== s.t) $('cvTxt').value = s.t;
@@ -2660,7 +2683,7 @@ function cvPanel() {
     $('cvEmoBox').classList.toggle('hide', !hasEmoji(s.t));
     cvOn('cvEStyle', 'k', s.emo.style);
     for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']]) { $(id).value = s.emo[k]; $(id + 'V').textContent = s.emo[k]; }
-    $('cvEFilter').value = s.emo.filter;
+    showCEF();
     cvShowBlend('cvTBlend', s, 'Białe litery i obrysy zakrywają to, co jest pod nimi.');
   } else if (!s) cvOn('cvSizeChips', 's', cvSizeMode);
   $('btnPrint').textContent = 'Drukuj';
@@ -2693,7 +2716,7 @@ $('cvPStyle').onclick = e => {
 };
 for (const [id, k] of [['cvPBright', 'bright'], ['cvPContrast', 'contrast'], ['cvPDetail', 'detail']])
   $(id).oninput = () => { const s = cvSel; if (!s) return; s.look[k] = +$(id).value; $(id + 'V').textContent = s.look[k]; cvSaveLook(s); cvEdited(); };
-$('cvPFilter').onchange = () => { const s = cvSel; if (!s) return; s.look.filter = $('cvPFilter').value; cvSaveLook(s); cvEdited(); };
+const showCPF = filterUI('cvPF', () => cvSel && cvSel.look && cvSel.look.filter, f => { const s = cvSel; if (!s) return; s.look.filter = f; cvSaveLook(s); cvEdited(); });
 $('cvFill').onclick = () => {
   const s = cvSel; if (!s) return;
   s.fill = true;
@@ -2772,7 +2795,7 @@ $('cvEStyle').onclick = e => {
 };
 for (const [id, k] of [['cvEBright', 'bright'], ['cvEContrast', 'contrast'], ['cvEDetail', 'detail']])
   $(id).oninput = () => { const s = cvSel; if (!s) return; s.emo[k] = +$(id).value; $(id + 'V').textContent = s.emo[k]; cvEdited(); };
-$('cvEFilter').onchange = () => { const s = cvSel; if (!s) return; s.emo.filter = $('cvEFilter').value; cvEdited(); };
+const showCEF = filterUI('cvEF', () => cvSel && cvSel.emo && cvSel.emo.filter, f => { const s = cvSel; if (!s) return; s.emo.filter = f; cvEdited(); });
 $('cvEReset').onclick = () => { const s = cvSel; if (!s) return; s.emo = { ...EMOJI_DEFAULTS }; cvPanel(); cvEdited(); };
 $('cvSizeChips').onclick = e => {
   const bt = e.target.closest('button'); if (!bt) return;
