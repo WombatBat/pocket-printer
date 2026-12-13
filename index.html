@@ -743,11 +743,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.47';
+const VERSION = 'v0.48';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.48', ['void.exe: a random current mood']],
   ['v0.47', ['Looks: fewer decorations in void.exe, Harry and Dear OS']],
   ['v0.46', ['Welcome print: "Ci" capitalised']],
   ['v0.45', ['Advanced → "Delete all saved data": back to a fresh install (settings, look, print count, saved canvas, welcome print)']],
@@ -3234,6 +3235,10 @@ const PAINT_COLORS = ['#1b221b', '#9aa49c', '#8f8a72', '#2a3a33', '#7a7458', '#5
 let theme = (() => { try { return localStorage.getItem('pp-theme') || 'classic'; } catch { return 'classic'; } })();
 if (!THEMES.some(t => t.id === theme)) theme = 'classic';
 let themeTimer = 0, vizRaf = 0;
+// void.exe "current mood": one picked at random on each page load and each time the look is chosen.
+const VOID_MOODS = ['puszczanie bąków', 'burmistrz nowego orleanu', 'śmierdzenie kupką', 'jumbo jet', 'gigi amoroso', 'kasztanienie', 'zostaw mnie w spokoju'];
+const pickMood = () => VOID_MOODS[Math.floor(Math.random() * VOID_MOODS.length)];
+let voidMood = pickMood();
 const pad2 = n => String(n).padStart(2, '0');
 const printCount = () => { try { return +localStorage.getItem('pp-prints') || 0; } catch { return 0; } };
 function themePrinted() { try { localStorage.setItem('pp-prints', printCount() + 1); } catch {} themeLive(); }
@@ -3329,7 +3334,7 @@ function themeLive() {
     bat: bat ? `BAT ${bat}%` : 'BRAK SYGNAŁU',
     count: n, count6: String(n).padStart(6, '0'), lap: n + 1,
     gap: on ? (bat ? `🔋${bat}%` : '+0.384') : 'IN PIT',
-    mood: on ? 'ready 2 print ♥' : 'miserable but cute',
+    mood: voidMood,
     marq: `*** PIERDZINKA PRINTING STUDIO ${VERSION} *** ${on ? connTxt.toUpperCase() : 'DRUKARKA NIEPOŁĄCZONA'} *** ${prints.toUpperCase()} DO TEJ PORY ***`,
     np: `teraz drukuję: ${on ? connTxt : 'jeszcze nic – połącz drukarkę'} ✧ ${prints} do tej pory ✧`,
     track: `1. Pierdzinka Printing Studio – ${on ? connTxt : 'drukarka niepołączona'} · ${prints} do tej pory`,
@@ -3400,6 +3405,7 @@ function setTheme(id) {
   if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--stage').trim() || '#faf8f4';
   cancelAnimationFrame(vizRaf);
   if (id === 'lcd') lcdViz();
+  if (id === 'void') voidMood = pickMood();
   themeLive();
   clearInterval(themeTimer); themeTimer = setInterval(themeLive, 1000);
 }
