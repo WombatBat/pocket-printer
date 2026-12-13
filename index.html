@@ -762,11 +762,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.41';
+const VERSION = 'v0.42';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.42', ['Shorter, simpler descriptions of the styles']],
   ['v0.41', ['Polish translation of the whole interface (the log stays in English) and the new name: Pierdzinka Printing Studio, shown in every look']],
   ['v0.40', ['While the printer cools down, it now shows roughly how much time is left, worked out from how fast it has cooled so far']],
   ['v0.39', ['Several photos at once: pick more than one in "Choose photos" (or add more with ＋). They all print one after another with the same settings, with a short cool-down pause in between. Flip through them with ‹ › or the little pictures under the preview; crop and turn each one on its own']],
@@ -1250,18 +1251,18 @@ function buildTestSheet() {
 // Ported from the Termolab workshop. Tone and dot-gain compensation stay with this page's own,
 // calibrated controls (colour filter, brightness/contrast, dot-gain fix); each style sets the rest.
 const STYLES = {
-  standard: { n: 'Standard', h: 'Skalibrowany wygląd na co dzień. Wyostrzenie działa najlepiej na prawdziwych zdjęciach.' },
-  rycina:   { n: 'Rycina', h: 'Mocny kontrast lokalny i wyostrzenie, Floyd–Steinberg. Wyraźny, grawerowany wygląd.',
+  standard: { n: 'Standard', h: 'Bez dodatkowych efektów.' },
+  rycina:   { n: 'Rycina', h: 'Bardziej wyostrzone, najlepsze do zdjęć bez ludzi (natura, architektura).',
               v: { denoise: .25, levels: true, clahe: 2.5, claheMix: 1, clarity: .9, sharp: 1, contrast: .05, bright: 0, black: .04, white: .9, post: 0, invert: false, algo: 'fs', serp: true, edges: 0 } },
-  zdjecie:  { n: 'Miękkie zdjęcie', h: 'Łagodniej, z płynnymi przejściami (Jarvis–Judice–Ninke). Dobre do twarzy.',
+  zdjecie:  { n: 'Miękkie zdjęcie', h: 'Najlepsze do twarzy.',
               v: { denoise: .2, levels: true, clahe: 1.8, claheMix: .6, clarity: .4, sharp: .5, contrast: 0, bright: 0, black: .02, white: .96, post: 0, invert: false, algo: 'jarvis', serp: true, edges: 0 } },
-  gazeta:   { n: 'Gazeta', h: 'Raster ze zbitych kropek, jak w starej gazecie.',
+  gazeta:   { n: 'Gazeta', h: 'Raster z pojedynczych kropek.',
               v: { denoise: .3, levels: true, clahe: 2, claheMix: .6, clarity: .5, sharp: .3, contrast: .1, bright: 0, black: .05, white: .93, post: 0, invert: false, algo: 'halftone', serp: true, edges: 0, dg: .6 } },
-  gameboy:  { n: 'Game Boy', h: 'Cztery odcienie na regularnej siatce Bayera.',
+  gameboy:  { n: 'Game Boy', h: 'Symuluje efekt kamery Game Boya.',
               v: { denoise: .3, levels: true, clahe: 2, claheMix: .7, clarity: .3, sharp: .4, contrast: .15, bright: 0, black: .03, white: .95, post: 4, invert: false, algo: 'bayer4', serp: true, edges: 0, dg: .6 } },
-  komiks:   { n: 'Komiks', h: 'Czysta czerń i biel z konturami.',
+  komiks:   { n: 'Komiks', h: 'Tylko czarny i biały, bez szarości.',
               v: { denoise: .7, levels: true, clahe: 2.5, claheMix: .6, clarity: .6, sharp: .3, contrast: .35, bright: 0, black: .1, white: .85, post: 0, invert: false, algo: 'threshold', serp: true, edges: .45, dg: .3 } },
-  negatyw:  { n: 'Negatyw', h: 'Odwrócone tony z rastrem Atkinsona – jak negatyw z kliszy Lomo.',
+  negatyw:  { n: 'Negatyw', h: 'Odwrócone kolory.',
               v: { denoise: .25, levels: true, clahe: 2.5, claheMix: .9, clarity: .8, sharp: .7, contrast: .1, bright: 0, black: .04, white: .92, post: 0, invert: true, algo: 'atkinson', serp: true, edges: 0 } }
 };
 let style = (() => { try { return localStorage.getItem('pp-style') || 'standard'; } catch { return 'standard'; } })();
