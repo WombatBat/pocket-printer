@@ -748,11 +748,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.50';
+const VERSION = 'v1.0';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v1.0', ['First full release. The "What\'s new" banner is switched off (SHOW_NEWS)']],
   ['v0.50', ['On iPhone/iPad outside Bluefy the page tries to open itself in Bluefy, with a button and an App Store link as a fallback']],
   ['v0.49', ['New names for the looks']],
   ['v0.48', ['void.exe: a random current mood']],
@@ -3434,9 +3435,11 @@ for (const sec of document.querySelectorAll('#adv section')) { const h = sec.que
 // ---------- init ----------
 setTheme(theme);
 // ---------- version / what's new ----------
+// Off since v1.0 (cleaner for her). Set to true to show the banner after updates again.
+const SHOW_NEWS = false;
 let seen = null;
 try { seen = localStorage.getItem('pp-seen-version'); } catch {}
-if (seen !== VERSION) {
+if (SHOW_NEWS && seen !== VERSION) {
   $('newsTitle').textContent = `Updated to ${VERSION} – what's new:`;
   // Versions are compared as numbers (v0.9 < v0.10). Never seen anything → only this version's news.
   const num = v => (String(v || '').match(/\d+/g) || []).map(Number);
