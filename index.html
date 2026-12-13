@@ -736,16 +736,20 @@ body.t-ver #preview{border-left:4px solid var(--team)}
     <h2>Przywracanie</h2>
     <button id="btnReset" class="sec">Przywróć wszystko do domyślnych</button>
     <p class="hint">Ustawia wszystkie suwaki, style i ustawienia drukowania tak jak na początku. Zdjęć to nie dotyczy.</p>
+    <button id="btnWipe" class="sec" style="margin-top:6px">Usuń wszystkie zapisane dane</button>
+    <p class="hint">Jak świeża instalacja: kasuje ustawienia, wybrany wygląd, licznik wydruków, zapisany kolaż i informację, że powitanie już się wydrukowało.</p>
   </section>
 </div>
 
 <script>
 'use strict';
-const VERSION = 'v0.43';
+const VERSION = 'v0.45';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.45', ['Advanced → "Delete all saved data": back to a fresh install (settings, look, print count, saved canvas, welcome print)']],
+  ['v0.44', ['The very first time the printer is connected, it prints a welcome message']],
   ['v0.43', ['The colour filter is now two sliders – colour and strength – instead of a list, with a note saying which colours get lighter or darker']],
   ['v0.42', ['Shorter, simpler descriptions of the styles']],
   ['v0.41', ['Polish translation of the whole interface (the log stays in English) and the new name: Pierdzinka Printing Studio, shown in every look']],
@@ -923,7 +927,9 @@ async function connect() {
     await notifCh.startNotifications();
     setConn(true);
     log('Connected ✓');
-    await readStatus().then(s => { if (s.errFlag) notify(printerProblem(s), 'bad'); }).catch(e => log('Status:', e.message));
+    let ok = true;
+    await readStatus().then(s => { if (s.errFlag) { ok = false; notify(printerProblem(s), 'bad'); } }).catch(e => log('Status:', e.message));
+    if (ok && !welcomeDone()) printWelcome();
   } catch (err) {
     log('Connect failed:', err.message);
     setConn(false);
@@ -2016,7 +2022,22 @@ $('advToggle').onclick = () => {
 };
 $('noBtClose').onclick = () => $('noBt').classList.add('hide');
 $('btnReset').onclick = () => {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith('pp-') && !['pp-seen-version', 'pp-theme', 'pp-prints', 'pp-pacc'].includes(k)) localStorage.removeItem(k); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('pp-') && !['pp-seen-version', 'pp-theme', 'pp-prints', 'pp-pacc', 'pp-welcome'].includes(k)) localStorage.removeItem(k); } catch {}
+  location.reload();
+};
+// Wipe everything this page keeps on the device (localStorage pp-*, the canvas in IndexedDB).
+// Two taps: the first arms the button for a few seconds.
+let wipeArmed = 0;
+$('btnWipe').onclick = async () => {
+  if (!wipeArmed) {
+    $('btnWipe').textContent = 'Na pewno? Stuknij jeszcze raz';
+    wipeArmed = setTimeout(() => { wipeArmed = 0; $('btnWipe').textContent = 'Usuń wszystkie zapisane dane'; }, 4000);
+    return;
+  }
+  clearTimeout(wipeArmed);
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('pp-')) localStorage.removeItem(k); } catch {}
+  try { (await cvDb()).close(); } catch {}
+  await new Promise(res => { try { const r = indexedDB.deleteDatabase('pocket-printer'); r.onsuccess = r.onerror = r.onblocked = res; } catch { res(); } });
   location.reload();
 };
 // Photo queue: several photos printed one after another with the same settings. Each keeps its own
@@ -3152,6 +3173,46 @@ async function doPrint() {
   }
 }
 $('btnPrint').onclick = doPrint;
+
+// First connection ever: a greeting print. Remembered (pp-welcome) only once it printed, so a failed
+// attempt is retried on the next connection. Kept by "Reset everything".
+const welcomeDone = () => { try { return localStorage.getItem('pp-welcome') === '1'; } catch { return false; } };
+function buildWelcome() {
+  const part = (t, size) => {
+    const o = { t, font: 'rounded', size, bold: false, align: 'center', wrap: W - 2 * TEXT_PAD };
+    const L = richLayout(o, W);
+    return { ink: buildTextPart(o, L), h: L.h };
+  };
+  const PAD = 24, parts = [part('**Brawo, Pierdzinko!**', 56), part('Udało ci się podłączyć drukarkę!', 36)];
+  const h = PAD + parts.reduce((a, q) => a + q.h, 0) + PAD, ink = new Uint8Array(W * h);
+  let y = PAD;
+  for (const q of parts) { ink.set(q.ink, y * W); y += q.h; }
+  return { ink, h, hd: false };
+}
+async function printWelcome() {
+  if (busy) return;
+  log('First connection – printing the welcome message');
+  setBusy(true);
+  printPct = 0; jobIndex = 0; jobCount = 1; cancelWait = false;
+  $('btnStop').classList.add('hide'); $('btnStop').disabled = false; $('btnStop').textContent = 'Zatrzymaj';
+  overlayMsg('');
+  $('overlayTitle').textContent = 'Drukuję powitanie…';
+  $('printingOverlay').classList.remove('hide');
+  try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch { wakeLock = null; }
+  try {
+    await printJob(buildWelcome(), { feed: +$('feed').value || 0, logLabel: 'welcome' });
+    try { localStorage.setItem('pp-welcome', '1'); } catch {}
+    themePrinted();
+  } catch (err) {
+    log('Welcome print failed:', err.message, '– will try again on the next connection');
+  } finally {
+    onBufferFull = null;
+    setBusy(false);
+    $('printingOverlay').classList.add('hide');
+    try { if (wakeLock) await wakeLock.release(); } catch {}
+    wakeLock = null;
+  }
+}
 
 // ---------- themes ----------
 // Each theme = a body class t-<id> (CSS above) + a header built here. 'win' themes get window title bars
