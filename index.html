@@ -743,11 +743,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.46';
+const VERSION = 'v0.47';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.47', ['Looks: fewer decorations in void.exe, Harry and Dear OS']],
   ['v0.46', ['Welcome print: "Ci" capitalised']],
   ['v0.45', ['Advanced → "Delete all saved data": back to a fresh install (settings, look, print count, saved canvas, welcome print)']],
   ['v0.44', ['The very first time the printer is connected, it prints a welcome message']],
@@ -3274,7 +3275,6 @@ function themeHeader(id) {
   if (id === 'void') return `<div class="vd"><div class="vd-tb">WELCOME 2 MY PRINTER<i></i></div><div class="vd-in">
     <div class="vd-logo"><b>pierdzinka.exe</b><small>♥ online ♥</small>${TB('sec', 'skórki')}</div>
     <div class="vd-hero">pierdzinka<br><small>printing studio</small></div>
-    <div class="vd-tag">malutki papierowy pamiętnik ze zdjęć, słów i wszystkiego, co mroczne i błyszczące ✧</div>
     <span class="vd-sp" style="right:14%;top:18%;font-size:26px">✦</span><span class="vd-sp" style="right:6%;top:46%;font-size:16px;animation-delay:-1s">★</span>
     <span class="vd-sp" style="right:28%;top:60%;font-size:14px;animation-delay:-.4s">✧</span><span class="vd-sp" style="left:58%;top:8%;font-size:12px;animation-delay:-1.6s">✦</span>
     <div class="vd-boxes"><div class="vd-box"><small>WYDRUKI</small><b data-l="count6"></b></div>
@@ -3285,13 +3285,13 @@ function themeHeader(id) {
     <div class="hs-eq">${Array.from({ length: 8 }, (_, i) => `<i style="animation-delay:-${(i * 0.29).toFixed(2)}s"></i>`).join('')}</div>
     <div class="hs-tr"><span data-l="track"></span></div>
     <div class="hs-word">Harry</div><div class="hs-name">Pierdzinka Printing Studio</div>
-    <div class="hs-sub"><span>SHUFFLE</span><span>REP</span><span>${ver}</span></div>
+    <div class="hs-sub"><span>${ver}</span></div>
     ${TB('sec hs-btn', 'SKÓRKI')}</div>`;
   if (id === 'dear') return `<div class="do">
     <div class="do-icons"><div data-act="theme"><em>🖥️</em>Moja drukarka</div><div><em>📁</em>Zdjęcia</div><div><em>💗</em><span data-l="online"></span></div><div><em>🗑️</em>Kosz</div></div>
     <div class="do-wins">
-      <div class="do-w"><div>Witaj <i></i></div><div class="do-welcome"><span class="do-heart">♡</span><b>PIERDZINKA</b><small>PRINTING STUDIO</small><small>[ PRINT : SWEET ]</small><u>• • • ${ver} • • •</u></div></div>
-      <div class="do-w blue"><div>Stan systemu <i></i></div><div class="do-sys">&gt; PAPIER : GOTOWY<br>&gt; DRUKARKA : <span data-l="connU"></span><br>&gt; PROTOKÓŁ MIŁOŚCI : WŁ.<div class="do-bar"><i></i></div></div></div>
+      <div class="do-w"><div>Witaj <i></i></div><div class="do-welcome"><span class="do-heart">♡</span><b>PIERDZINKA</b><small>PRINTING STUDIO</small><u>• • • ${ver} • • •</u></div></div>
+      <div class="do-w blue"><div>Stan systemu <i></i></div><div class="do-sys">&gt; PAPIER : GOTOWY<br>&gt; DRUKARKA : <span data-l="connU"></span><br>&gt; PROTOKÓŁ JUMBO JET : WŁ.<div class="do-bar"><i></i></div></div></div>
       <div class="do-lcd"><small>DATA / CZAS</small><b><span data-l="dotdate"></span><em data-l="dow"></em></b><div data-l="monthyear"></div></div>
     </div></div>`;
   if (id === 'paint') return `<div class="pt">
@@ -3346,7 +3346,7 @@ function themeLive() {
 function themeTaskbar(id) {
   const tb = $('tbar');
   if (id === 'void') tb.innerHTML = `<button type="button" class="st" data-act="theme">☆ start</button><span class="tk">pierdzinka.exe – ♥ online</span><span class="tr" data-l="tclock"></span>`;
-  else if (id === 'dear') tb.innerHTML = `<div class="band"><span>PIERDZINKA PRINTING STUDIO • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥ • PIERDZINKA PRINTING STUDIO • [ PRINT : SWEET ] • THE 1ST PRINTER • ♥</span></div><button type="button" class="st" data-act="theme">♥ Start</button><span class="tk">Pierdzinka</span><span class="tr" data-l="tclock"></span>`;
+  else if (id === 'dear') tb.innerHTML = `<div class="band"><span>PIERDZINKA PRINTING STUDIO • THE 1ST PRINTER • ♥ • PIERDZINKA PRINTING STUDIO • THE 1ST PRINTER • ♥</span></div><button type="button" class="st" data-act="theme">♥ Start</button><span class="tk">Pierdzinka</span><span class="tr" data-l="tclock"></span>`;
   else tb.innerHTML = '';
 }
 
