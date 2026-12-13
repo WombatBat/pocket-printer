@@ -743,11 +743,12 @@ body.t-ver #preview{border-left:4px solid var(--team)}
 
 <script>
 'use strict';
-const VERSION = 'v0.45';
+const VERSION = 'v0.46';
 // What's new: one entry per version, newest first. The banner shows only the entries newer than the
 // version this device last confirmed (pp-seen-version), so nothing already seen comes back.
 // When releasing: add a new entry at the top and bump VERSION – don't edit older entries.
 const CHANGELOG = [
+  ['v0.46', ['Welcome print: "Ci" capitalised']],
   ['v0.45', ['Advanced → "Delete all saved data": back to a fresh install (settings, look, print count, saved canvas, welcome print)']],
   ['v0.44', ['The very first time the printer is connected, it prints a welcome message']],
   ['v0.43', ['The colour filter is now two sliders – colour and strength – instead of a list, with a note saying which colours get lighter or darker']],
@@ -3183,7 +3184,7 @@ function buildWelcome() {
     const L = richLayout(o, W);
     return { ink: buildTextPart(o, L), h: L.h };
   };
-  const PAD = 24, parts = [part('**Brawo, Pierdzinko!**', 56), part('Udało ci się podłączyć drukarkę!', 36)];
+  const PAD = 24, parts = [part('**Brawo, Pierdzinko!**', 56), part('Udało Ci się podłączyć drukarkę!', 36)];
   const h = PAD + parts.reduce((a, q) => a + q.h, 0) + PAD, ink = new Uint8Array(W * h);
   let y = PAD;
   for (const q of parts) { ink.set(q.ink, y * W); y += q.h; }
